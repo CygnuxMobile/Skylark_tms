@@ -65,8 +65,6 @@ class DashboardController extends GetxController {
     }
   }
 
-
-
   void onLocationChanged(LocationModel? value) {
     selectedLocation.value = value;
     if (value != null) {
@@ -104,9 +102,19 @@ class DashboardController extends GetxController {
       }
     }
     
+    final String targetMenuName = menuName.toLowerCase().trim();
+    final bool menuExistsInConfig = menuAccess.any((element) {
+      final String apiMenuName = (element['menuName'] ?? "").toString().toLowerCase().trim();
+      return apiMenuName == targetMenuName;
+    });
+
+    // If this menu is not yet defined in the backend API response, allow access by default
+    if (!menuExistsInConfig) {
+      return true;
+    }
+
     return menuAccess.any((element) {
       final String apiMenuName = (element['menuName'] ?? "").toString().toLowerCase().trim();
-      final String targetMenuName = menuName.toLowerCase().trim();
       
       if (apiMenuName != targetMenuName) return false;
       
@@ -125,7 +133,12 @@ class DashboardController extends GetxController {
   }
 
   void navigateToRoute(String route) {
-    if (selectedLocation.value == null) {
+    const noLocationRequiredRoutes = [
+      AppRoutes.docketDownload,
+      AppRoutes.docketPrint,
+    ];
+
+    if (!noLocationRequiredRoutes.contains(route) && selectedLocation.value == null) {
       CustomSnackbar.show(
         title: 'Location Required',
         message: 'Please select a location first',

@@ -53,6 +53,9 @@ dependencies:
   country_code_picker: ^3.4.1
   firebase_core: ^3.10.1
   firebase_remote_config: ^5.5.0
+  flutter_blue_classic: 0.1.0
+  permission_handler: ^11.3.1
+  barcode_widget: ^2.0.4
 
 dev_dependencies:
   flutter_test:

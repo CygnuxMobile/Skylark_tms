@@ -4,6 +4,8 @@ class CustomerModel {
   final String? contractId;
   final String? volYn;
   final String? transType;
+  final String? city;
+  final String? locName;
 
   CustomerModel({
     this.custCode,
@@ -11,6 +13,8 @@ class CustomerModel {
     this.contractId,
     this.volYn,
     this.transType,
+    this.city,
+    this.locName,
   });
 
   factory CustomerModel.fromJson(Map<String, dynamic> json) {
@@ -23,6 +27,8 @@ class CustomerModel {
       contractId: json['contractId']?.toString(),
       volYn: json['vol_yn']?.toString(),
       transType: json['trans_type']?.toString(),
+      city: json['city']?.toString(),
+      locName: json['locName']?.toString(),
     );
   }
 
@@ -33,6 +39,8 @@ class CustomerModel {
       'contractId': contractId,
       'vol_yn': volYn,
       'trans_type': transType,
+      'city': city,
+      'locName': locName,
     };
   }
 
@@ -45,7 +53,9 @@ class CustomerModel {
           custName == other.custName &&
           contractId == other.contractId &&
           volYn == other.volYn &&
-          transType == other.transType;
+          transType == other.transType &&
+          city == other.city &&
+          locName == other.locName;
 
   @override
   int get hashCode => 
@@ -53,5 +63,7 @@ class CustomerModel {
       custName.hashCode ^ 
       contractId.hashCode ^ 
       volYn.hashCode ^ 
-      transType.hashCode;
+      transType.hashCode ^
+      city.hashCode ^
+      locName.hashCode;
 }

@@ -26,13 +26,30 @@ class PODUploadController extends GetxController {
   var backImage = Rxn<File>();
   var isUploading = false.obs;
 
+  final TextEditingController docketSearchController = TextEditingController();
+  var docketSearchText = ''.obs;
+
   @override
   void onInit() {
     super.onInit();
+    docketSearchController.addListener(() {
+      docketSearchText.value = docketSearchController.text;
+    });
     fetchPODList();
   }
 
-  Future<void> fetchPODList() async {
+  @override
+  void onClose() {
+    docketSearchController.dispose();
+    super.onClose();
+  }
+
+  void clearDocketSearch() {
+    docketSearchController.clear();
+    fetchPODList();
+  }
+
+  Future<void> fetchPODList({String? gcNo}) async {
     try {
       isLoading.value = true;
       final user = _storageService.getUser();
@@ -40,6 +57,7 @@ class PODUploadController extends GetxController {
       
       final String fromDateStr = DateFormat('dd MMM yyyy').format(fromDate.value);
       final String toDateStr = DateFormat('dd MMM yyyy').format(toDate.value);
+      final String searchGcNo = (gcNo ?? docketSearchController.text).trim();
 
       final body = {
         "brcd": location?.locCode ?? "",
@@ -47,7 +65,7 @@ class PODUploadController extends GetxController {
         "companyCode": user?.baseCompanyCode ?? "",
         "fromDate": fromDateStr,
         "toDate": toDateStr,
-        "gcNo": ""
+        "gcNo": searchGcNo
       };
 
       final response = await _apiService.post(

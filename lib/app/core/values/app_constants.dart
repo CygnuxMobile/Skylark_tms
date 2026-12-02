@@ -14,9 +14,11 @@ class AppConstants {
   static const String getLocationMasterDataUrl = 'Master/GetLocationMasterData';
   static const String getAllLocationListUrl = 'Master/GetAllLocationList';
   static const String getCustomerListUrl = 'Master/GetCustomerList';
+  static const String getCustomerListUserWiseUrl = 'Master/Get_Customer_ListUserWise';
   static const String getTransportModeUrl = 'Master/GetTransportMode';
   static const String getModuleRulesDataUrl = 'Master/GetModuleRulesData';
   static const String getGeneralMasterDataUrl = 'Master/GetGeneralMasterData';
+  static const String getEmployUrl = 'Master/GetEmploy';
 
   // ==========================================
   // BOOKING MODULE
@@ -32,6 +34,7 @@ class AppConstants {
   static const String docketSubmitUrl = 'Operation/DocketSubmit';
   static const String downloadDocketPdfUrl = 'Operation/DownloadDocketPdf';
   static const String lrBarcodePdfUrl = 'Operation/LRBarcodePdf';
+  static const String lrBarcodeUrl = 'Operation/LRBarcode';
 
   // ==========================================
   // POD UPLOAD MODULE
@@ -62,7 +65,11 @@ class AppConstants {
   static const String updateDrsDetailsUrl = 'Operation/UpdateDRSDetails';
   static const String updateDrsUrl = 'Operation/UpdateDRS';
   static const String specialCostVoucherSubmitUrl = 'Operation/SpecialCostVoucherSubmit';
+  static const String branchAcctRequestInsertUrl = 'Operation/BranchAcct_Request_Insert';
   static const String getAccountCodeListUrl = 'Operation/GetAccountCodeList';
+  static const String expenceTypeUrl = 'Operation/ExpenceType';
+  static const String bankDetailUrl = 'Operation/BankDetail';
+  static const String branchDocumentDetailUrl = 'Operation/BranchDocumentDetail';
   static const String validateDocumentUrl = 'Operation/ValidateDocument';
   static const String arrivalStockUpdateListUrl = 'Operation/ArrivalStockUpdateList';
   static const String arrivalStockUpdateDetailUrl = 'Operation/ArrivalStockUpdateDetail';

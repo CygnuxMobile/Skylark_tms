@@ -100,6 +100,22 @@ class StorageService {
     return getDeletedAccounts().contains(userId.toLowerCase());
   }
 
+  Future<void> saveRecentDockets(List<String> dockets) async {
+    await _prefs.setStringList('recent_download_dockets', dockets);
+  }
+
+  List<String> getRecentDockets() {
+    return _prefs.getStringList('recent_download_dockets') ?? [];
+  }
+
+  Future<void> saveLastPrinter({required String mac, required String name}) async {
+    await _prefs.setString('last_printer_mac', mac);
+    await _prefs.setString('last_printer_name', name);
+  }
+
+  String? getLastPrinterMac() => _prefs.getString('last_printer_mac');
+  String? getLastPrinterName() => _prefs.getString('last_printer_name');
+
   Future<void> clearStorage() async {
     await _prefs.remove(AppConstants.tokenKey);
     await _prefs.remove(AppConstants.userDataKey);

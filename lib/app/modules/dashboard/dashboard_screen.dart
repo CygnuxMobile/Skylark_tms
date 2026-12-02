@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:skylark/app/core/values/app_colors.dart';
 import 'package:skylark/app/core/widgets/custom_search_dropdown.dart';
-import 'package:skylark/app/core/widgets/custom_snackbar.dart';
 import 'package:skylark/app/routes/app_routes.dart';
 import 'dashboard_controller.dart';
 import 'widgets/dashboard_drawer.dart';
@@ -14,6 +13,8 @@ class DashboardScreen extends GetView<DashboardController> {
   Widget build(BuildContext context) {
     final List<Map<String, dynamic>> allMenuItems = [
       {'icon': Icons.edit_document, 'title': 'Booking Screen', 'subtitle': 'Manage and create new bookings', 'route': AppRoutes.booking, 'menu': 'Booking Screen'},
+      {'icon': Icons.download_for_offline_rounded, 'title': 'Docket Download', 'subtitle': 'Download docket PDF & LR barcode', 'route': AppRoutes.docketDownload, 'menu': 'Docket Download'},
+      {'icon': Icons.print_rounded, 'title': 'Docket Print', 'subtitle': 'Bluetooth barcode sticker printing (72x50mm)', 'route': AppRoutes.docketPrint, 'menu': 'Docket Print'},
       {'icon': Icons.assignment_rounded, 'title': 'PRS', 'subtitle': 'Pickup Request System', 'route': AppRoutes.prs, 'menu': 'PRS'},
       {'icon': Icons.assignment_turned_in_rounded, 'title': 'PRS Closure', 'subtitle': 'Complete pending pickup requests', 'route': AppRoutes.prsClosure, 'menu': 'PRS Closure'},
       {'icon': Icons.list_alt_rounded, 'title': 'Stock Update Arrival', 'subtitle': 'View arrival stock update list', 'route': AppRoutes.manifest, 'menu': 'Stock Update Arrival'},

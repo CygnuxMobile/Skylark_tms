@@ -90,7 +90,6 @@ class PrsScreen extends GetView<PrsController> {
                         ),
                       ),
                     ),
-  
                     _buildLabel("Vendor Type"),
                     Obx(() => CustomSearchDropdown<String>(
                       items: controller.vendorTypes,

@@ -55,7 +55,7 @@ class PODUploadScreen extends GetView<PODUploadController> {
                             borderRadius: BorderRadius.circular(12),
                           ),
                           elevation: 3,
-                          shadowColor: AppColors.primaryBlue.withOpacity(0.3),
+                          shadowColor: AppColors.primaryBlue.withValues(alpha: 0.3),
                         ),
                       )
                     ],
@@ -77,7 +77,7 @@ class PODUploadScreen extends GetView<PODUploadController> {
                         DateTime dt = DateTime.parse(pod['dockdt']);
                         displayDate = DateFormat('dd-MM-yyyy').format(dt);
                       }
-                    } catch (e) {}
+                    } catch (_) {}
 
                     return Container(
                       margin: const EdgeInsets.only(bottom: 12),
@@ -86,7 +86,7 @@ class PODUploadScreen extends GetView<PODUploadController> {
                         borderRadius: BorderRadius.circular(15),
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.black.withOpacity(0.05),
+                            color: Colors.black.withValues(alpha: 0.05),
                             blurRadius: 10,
                             offset: const Offset(0, 4),
                           ),
@@ -110,7 +110,7 @@ class PODUploadScreen extends GetView<PODUploadController> {
                           child: Container(
                             padding: const EdgeInsets.all(8),
                             decoration: BoxDecoration(
-                              color: AppColors.primaryBlue.withOpacity(0.1),
+                              color: AppColors.primaryBlue.withValues(alpha: 0.1),
                               shape: BoxShape.circle,
                             ),
                             child: const Icon(Icons.cloud_upload_outlined, color: AppColors.primaryBlue),
@@ -136,7 +136,7 @@ class PODUploadScreen extends GetView<PODUploadController> {
         color: Colors.white,
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.05),
+            color: Colors.black.withValues(alpha: 0.05),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -191,13 +191,59 @@ class PODUploadScreen extends GetView<PODUploadController> {
                   ),
                 ),
               ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: Container(
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: Colors.grey.shade300),
+                  ),
+                  child: TextField(
+                    controller: controller.docketSearchController,
+                    textInputAction: TextInputAction.search,
+                    onSubmitted: (_) => controller.fetchPODList(),
+                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+                    decoration: InputDecoration(
+                      hintText: "Enter Docket / GC No.",
+                      hintStyle: TextStyle(color: Colors.grey.shade500, fontSize: 13),
+                      prefixIcon: const Icon(Icons.search, color: AppColors.primaryBlue, size: 20),
+                      suffixIcon: Obx(() => controller.docketSearchText.value.isNotEmpty
+                          ? IconButton(
+                              icon: const Icon(Icons.close, color: Colors.grey, size: 18),
+                              onPressed: () => controller.clearDocketSearch(),
+                            )
+                          : const SizedBox.shrink()),
+                      border: InputBorder.none,
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                    ),
+                  ),
+                ),
+              ),
               const SizedBox(width: 12),
-              IconButton(
-                onPressed: () => controller.fetchPODList(),
-                icon: const Icon(Icons.search, color: Colors.white),
-                style: IconButton.styleFrom(
-                  backgroundColor: AppColors.primaryBlue,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              SizedBox(
+                height: 48,
+                child: ElevatedButton.icon(
+                  onPressed: () => controller.fetchPODList(),
+                  icon: const Icon(Icons.search, size: 18),
+                  label: const Text(
+                    "Search",
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primaryBlue,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    elevation: 1,
+                  ),
                 ),
               ),
             ],
@@ -291,7 +337,7 @@ class PODUploadScreen extends GetView<PODUploadController> {
                   : Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(Icons.camera_alt_outlined, color: AppColors.primaryBlue.withOpacity(0.5), size: 30),
+                        Icon(Icons.camera_alt_outlined, color: AppColors.primaryBlue.withValues(alpha: 0.5), size: 30),
                         const SizedBox(height: 8),
                         const Text("Tap to Capture", style: TextStyle(fontSize: 11, color: Colors.grey)),
                       ],
@@ -362,9 +408,9 @@ class PODUploadScreen extends GetView<PODUploadController> {
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 20),
         decoration: BoxDecoration(
-          color: AppColors.primaryBlue.withOpacity(0.05),
+          color: AppColors.primaryBlue.withValues(alpha: 0.05),
           borderRadius: BorderRadius.circular(15),
-          border: Border.all(color: AppColors.primaryBlue.withOpacity(0.1)),
+          border: Border.all(color: AppColors.primaryBlue.withValues(alpha: 0.1)),
         ),
         child: Column(
           children: [

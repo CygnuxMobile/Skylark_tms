@@ -17,5 +17,7 @@ class AppRoutes {
   static const expense = '/expense';
   static const manifest = '/manifest';
   static const drsUpdate = '/drs-update';
-  static const drsUpdateDetail = '/drs-update-detail';
+  static const String drsUpdateDetail = '/drs-update-detail';
+  static const String docketDownload = '/docket-download';
+  static const String docketPrint = '/docket-print';
 }

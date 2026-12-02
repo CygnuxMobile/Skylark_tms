@@ -70,5 +70,9 @@
 	<string>This app requires access to the camera to capture and upload Proof of Delivery (POD) documents and expense receipts.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>This app requires access to the photo library to select and upload Proof of Delivery (POD) images and expense receipts.</string>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>This app requires Bluetooth access to connect to Bluetooth label and thermal printers.</string>
+	<key>NSBluetoothPeripheralUsageDescription</key>
+	<string>This app requires Bluetooth access to print shipping barcode labels.</string>
 </dict>
 </plist>

@@ -389,24 +389,35 @@ class BookingController extends GetxController {
         return;
       }
 
+      final user = storageService.getUser();
+      final baseUserName = user?.userId ?? storageService.getLastTypedUsername() ?? '';
+
       final response = await _apiService.get(
-        AppConstants.getCustomerListUrl,
+        AppConstants.getCustomerListUserWiseUrl,
         queryParameters: {
           'Search': '%',
-          'Location': locCode,
           'Paybas': 'P02',
+          'Location': locCode,
+          'baseusername': baseUserName,
         },
       );
 
       if (response.statusCode == 200 && response.data != null) {
         final responseData = response.data;
-        if (responseData['data'] == null || (responseData['data'] is List && (responseData['data'] as List).isEmpty)) {
+        dynamic rawData = responseData['data'];
+        List<dynamic> listData = [];
+        if (rawData is List) {
+          listData = rawData;
+        } else if (rawData is Map<String, dynamic>) {
+          listData = [rawData];
+        }
+
+        if (listData.isEmpty) {
           customers.clear();
           customerErrorMessage.value = "No customers found for this location";
         } else {
           customerErrorMessage.value = '';
-          final List<dynamic> data = responseData['data'];
-          customers.assignAll(data.map((json) => CustomerModel.fromJson(json)).toList());
+          customers.assignAll(listData.map((json) => CustomerModel.fromJson(json)).toList());
         }
       }
     } catch (e) {
