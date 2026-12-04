@@ -45,6 +45,9 @@ class PrsController extends GetxController {
   final RxList<String> vendors = <String>[].obs;
   final RxList<Map<String, dynamic>> vendorsRawData = <Map<String, dynamic>>[].obs;
   var isLoadingVendors = false.obs;
+  final RxList<Map<String, dynamic>> vendorUsers = <Map<String, dynamic>>[].obs;
+  var selectedVendorUser = Rxn<Map<String, dynamic>>();
+  var isLoadingVendorUsers = false.obs;
   List<String> vendorTypes = ['OWN', 'Market'];
   final RxList<String> vehicles = <String>[].obs;
   var isLoadingVehicles = false.obs;
@@ -140,6 +143,36 @@ class PrsController extends GetxController {
       debugPrint("Error fetching vendors: $e");
     } finally {
       isLoadingVendors.value = false;
+    }
+  }
+
+  Future<void> getVendorUsers(String branchCode) async {
+    try {
+      isLoadingVendorUsers.value = true;
+      vendorUsers.clear();
+      selectedVendorUser.value = null;
+
+      final response = await _apiService.get(
+        AppConstants.vendorListByBranchUrl,
+        queryParameters: {'BRCD': branchCode},
+      );
+
+      if (response.statusCode == 200 && response.data != null) {
+        List<dynamic> data = [];
+        if (response.data['data'] is List) {
+          data = response.data['data'];
+        } else if (response.data is List) {
+          data = response.data;
+        }
+
+        if (data.isNotEmpty) {
+          vendorUsers.assignAll(data.cast<Map<String, dynamic>>());
+        }
+      }
+    } catch (e) {
+      debugPrint("Error fetching vendor users: $e");
+    } finally {
+      isLoadingVendorUsers.value = false;
     }
   }
 
@@ -295,7 +328,17 @@ class PrsController extends GetxController {
     selectedLocation.value = value;
     if (value == null) {
       isLocalLocation.value = true;
+      vendorUsers.clear();
+      selectedVendorUser.value = null;
       return;
+    }
+
+    final branchCode = (value.locCode ?? '').trim();
+    if (branchCode.isNotEmpty) {
+      getVendorUsers(branchCode);
+    } else {
+      vendorUsers.clear();
+      selectedVendorUser.value = null;
     }
 
     debugPrint("selected Location === ${value.toJson()}");
@@ -482,6 +525,7 @@ class PrsController extends GetxController {
         docType: "PRS",
         startKm: "0",
         cdNo: cdNoController.text.trim(),
+        vendorUser: selectedVendorUser.value?['userId']?.toString() ?? "",
         prsGenerateList: selectedCnoteData
             .map(
               (e) => PrsGenerateList(

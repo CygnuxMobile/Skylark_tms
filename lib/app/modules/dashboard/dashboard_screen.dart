@@ -23,6 +23,8 @@ class DashboardScreen extends GetView<DashboardController> {
       {'icon': Icons.done_all_rounded, 'title': 'DRS Closure', 'subtitle': 'Complete and close delivery run sheets', 'route': AppRoutes.drsClosure, 'menu': 'DRS Closure'},
       {'icon': Icons.cloud_upload_rounded, 'title': 'POD Upload', 'subtitle': 'Search and upload proof of delivery', 'route': AppRoutes.podUpload, 'menu': 'POD Upload'},
       {'icon': Icons.payments_rounded, 'title': 'Expense Entry', 'subtitle': 'Branch daily expense entry', 'route': AppRoutes.expense, 'menu': 'Expense Entery'},
+      {'icon': Icons.dashboard_customize_rounded, 'title': 'OPS DashBoard', 'subtitle': 'Receive, Undelivery & POD Not Upload', 'route': AppRoutes.opsDashboardDetail, 'menu': 'OPSDashBoardDetail'},
+      {'icon': Icons.receipt_long_rounded, 'title': 'Expense Dashobard', 'subtitle': 'View expense status & export Excel', 'route': AppRoutes.expenseDashboard, 'menu': 'ExpenseDashobard'},
     ];
 
     return Scaffold(

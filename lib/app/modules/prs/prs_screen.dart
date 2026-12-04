@@ -63,6 +63,29 @@ class PrsScreen extends GetView<PrsController> {
                     ),
                     const SizedBox(height: 15),
 
+                    _buildLabel("Vendor User"),
+                    Obx(
+                      () => CustomSearchDropdown<Map<String, dynamic>>(
+                        items: controller.vendorUsers,
+                        hintText: "Select Vendor User",
+                        onSelected: (val) =>
+                            controller.selectedVendorUser.value = val,
+                        itemAsString: (item) {
+                          final name = item['name']?.toString() ?? '';
+                          final userId = item['userId']?.toString() ?? '';
+                          if (name.isNotEmpty && userId.isNotEmpty) {
+                            return "$name ($userId)";
+                          }
+                          return name.isNotEmpty ? name : userId;
+                        },
+                        selectedItem: controller.selectedVendorUser.value,
+                        isLoading: controller.isLoadingVendorUsers.value,
+                        compareFn: (item, selectedItem) =>
+                            item['userId'] == selectedItem['userId'],
+                      ),
+                    ),
+                    const SizedBox(height: 15),
+
                     _buildLabel("CD NO"),
                     CustomTextField(
                       controller: controller.cdNoController,

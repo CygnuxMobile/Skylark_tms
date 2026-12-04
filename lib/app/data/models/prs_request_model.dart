@@ -22,6 +22,7 @@ class PrsRequestModel {
     String docType;
     String startKm;
     String? cdNo;
+    String? vendorUser;
     List<PrsGenerateList> prsGenerateList;
 
     PrsRequestModel({
@@ -42,6 +43,7 @@ class PrsRequestModel {
         required this.docType,
         required this.startKm,
         this.cdNo,
+        this.vendorUser,
         required this.prsGenerateList,
     });
 
@@ -63,6 +65,7 @@ class PrsRequestModel {
         docType: json["doc_Type"] ?? "",
         startKm: json["start_KM"] ?? "0",
         cdNo: json["cdNo"],
+        vendorUser: json["vendorUser"],
         prsGenerateList: json["prsGenerateList"] != null 
             ? List<PrsGenerateList>.from(json["prsGenerateList"].map((x) => PrsGenerateList.fromJson(x)))
             : [],
@@ -86,6 +89,7 @@ class PrsRequestModel {
         "doc_Type": docType,
         "start_KM": startKm,
         "cdNo": cdNo,
+        "vendorUser": vendorUser,
         "prsGenerateList": List<dynamic>.from(prsGenerateList.map((x) => x.toJson())),
     };
 }

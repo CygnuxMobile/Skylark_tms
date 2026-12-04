@@ -107,17 +107,17 @@ class _CustomSearchDropdownState<T> extends State<CustomSearchDropdown<T>> {
     final isRefreshing = false.obs;
 
     Get.bottomSheet(
-      Container(
-        constraints: BoxConstraints(maxHeight: Get.height * 0.85),
-        padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.only(
-            topLeft: Radius.circular(30),
-            topRight: Radius.circular(30),
-          ),
+      Material(
+        color: Colors.white,
+        borderRadius: const BorderRadius.only(
+          topLeft: Radius.circular(30),
+          topRight: Radius.circular(30),
         ),
-        child: Column(
+        clipBehavior: Clip.antiAlias,
+        child: Container(
+          constraints: BoxConstraints(maxHeight: Get.height * 0.85),
+          padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+          child: Column(
           children: [
             const SizedBox(height: 12),
             Container(
@@ -307,6 +307,7 @@ class _CustomSearchDropdownState<T> extends State<CustomSearchDropdown<T>> {
             ),
           ],
         ),
+      ),
       ),
       isScrollControlled: true,
       backgroundColor: Colors.transparent,

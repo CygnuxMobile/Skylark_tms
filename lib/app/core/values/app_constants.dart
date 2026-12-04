@@ -53,6 +53,7 @@ class AppConstants {
   static const String prsListUrl = 'Operation/PRSList';
   static const String drsListUrl = 'Operation/DRSUpdateList';
   static const String getVendorsUrl = 'Operation/GetVendorsFromVendorType';
+  static const String vendorListByBranchUrl = 'Operation/VendorListByBranch';
   static const String getVehicleNoUrl = 'Operation/GetVehicleNo';
   static const String getTripsheetNoUrl = 'Operation/GetTripsheetNo';
   static const String getAvailableDocketUrl = 'Operation/AvalabledocketinPRSDRS';
@@ -74,6 +75,8 @@ class AppConstants {
   static const String arrivalStockUpdateListUrl = 'Operation/ArrivalStockUpdateList';
   static const String arrivalStockUpdateDetailUrl = 'Operation/ArrivalStockUpdateDetail';
   static const String arrivalStockUpdateSubmitUrl = 'Operation/ArrivalStockUpdateSubmite';
+  static const String opsDashboardDetailUrl = 'Operation/OPSDashBoardDetail';
+  static const String expenseStatusDashboardUrl = 'Operation/ExpenseStatusDashobard';
 
   // ==========================================
   // STORAGE KEYS (LOCAL PREFERENCES)

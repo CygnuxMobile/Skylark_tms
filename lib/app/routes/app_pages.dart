@@ -37,6 +37,10 @@ import 'package:skylark/app/modules/docket_download/docket_download_binding.dart
 import 'package:skylark/app/modules/docket_download/docket_download_screen.dart';
 import 'package:skylark/app/modules/docket_print/docket_print_binding.dart';
 import 'package:skylark/app/modules/docket_print/docket_print_screen.dart';
+import 'package:skylark/app/modules/ops_dashboard_detail/ops_dashboard_detail_binding.dart';
+import 'package:skylark/app/modules/ops_dashboard_detail/ops_dashboard_detail_screen.dart';
+import 'package:skylark/app/modules/expense_dashboard/expense_dashboard_binding.dart';
+import 'package:skylark/app/modules/expense_dashboard/expense_dashboard_screen.dart';
 import 'app_routes.dart';
 
 class AppPages {
@@ -145,6 +149,16 @@ class AppPages {
       name: AppRoutes.docketPrint,
       page: () => const DocketPrintScreen(),
       binding: DocketPrintBinding(),
+    ),
+    GetPage(
+      name: AppRoutes.opsDashboardDetail,
+      page: () => const OpsDashboardDetailScreen(),
+      binding: OpsDashboardDetailBinding(),
+    ),
+    GetPage(
+      name: AppRoutes.expenseDashboard,
+      page: () => const ExpenseDashboardScreen(),
+      binding: ExpenseDashboardBinding(),
     ),
   ];
 }

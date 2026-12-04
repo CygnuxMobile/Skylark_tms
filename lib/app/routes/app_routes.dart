@@ -20,4 +20,6 @@ class AppRoutes {
   static const String drsUpdateDetail = '/drs-update-detail';
   static const String docketDownload = '/docket-download';
   static const String docketPrint = '/docket-print';
+  static const String opsDashboardDetail = '/ops-dashboard-detail';
+  static const String expenseDashboard = '/expense-dashboard';
 }
