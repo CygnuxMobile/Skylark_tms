@@ -1,5 +1,5 @@
 class AppConstants {
-    static const String baseUrl = 'http://43.248.56.36:44399/V1/';
+    static const String baseUrl = 'https://skylarkapi.cygnux.in/V1/';
 
   // ==========================================
   // AUTH MODULE
@@ -65,6 +65,7 @@ class AppConstants {
   static const String thcArrivalSubmitUrl = 'Operation/THCArrivalSubmit';
   static const String updateDrsDetailsUrl = 'Operation/UpdateDRSDetails';
   static const String updateDrsUrl = 'Operation/UpdateDRS';
+  static const String updateDrsNewUrl = 'Operation/UpdateDRSNEW';
   static const String specialCostVoucherSubmitUrl = 'Operation/SpecialCostVoucherSubmit';
   static const String branchAcctRequestInsertUrl = 'Operation/BranchAcct_Request_Insert';
   static const String getAccountCodeListUrl = 'Operation/GetAccountCodeList';
@@ -72,6 +73,7 @@ class AppConstants {
   static const String bankDetailUrl = 'Operation/BankDetail';
   static const String branchDocumentDetailUrl = 'Operation/BranchDocumentDetail';
   static const String validateDocumentUrl = 'Operation/ValidateDocument';
+  static const String checkDocketExpenseExistsUrl = 'Operation/CheckDocketExpenseExists';
   static const String arrivalStockUpdateListUrl = 'Operation/ArrivalStockUpdateList';
   static const String arrivalStockUpdateDetailUrl = 'Operation/ArrivalStockUpdateDetail';
   static const String arrivalStockUpdateSubmitUrl = 'Operation/ArrivalStockUpdateSubmite';

@@ -51,6 +51,7 @@ class LoginData {
   final String? branchCode;
   final String? finYear;
   final String? city;
+  final int? emptype;
   final List<LocationModel>? multiLocation;
   final List<LocationModel>? coLocation;
 
@@ -65,6 +66,7 @@ class LoginData {
     this.branchCode,
     this.finYear,
     this.city,
+    this.emptype,
     this.multiLocation,
     this.coLocation,
   });
@@ -81,6 +83,7 @@ class LoginData {
       branchCode: json['branchCode'],
       finYear: json['finYear'],
       city: json['city'],
+      emptype: int.tryParse(json['emptype']?.toString() ?? ''),
       multiLocation: json['multiLocation'] != null
           ? (json['multiLocation'] as List).map((i) => LocationModel.fromJson(i)).toList()
           : null,
@@ -102,6 +105,7 @@ class LoginData {
       'branchCode': branchCode,
       'finYear': finYear,
       'city': city,
+      'emptype': emptype,
       'multiLocation': multiLocation?.map((v) => v.toJson()).toList(),
       'coLocation': coLocation?.map((v) => v.toJson()).toList(),
     };

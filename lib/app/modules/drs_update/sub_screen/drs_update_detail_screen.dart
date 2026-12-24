@@ -1,5 +1,9 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:intl/intl.dart';
+import 'package:path/path.dart' as path;
 import 'package:skylark/app/core/values/app_colors.dart';
 import 'package:skylark/app/core/widgets/custom_button.dart';
 import 'package:skylark/app/core/widgets/custom_text_field.dart';
@@ -83,6 +87,41 @@ class DrsUpdateDetailScreen extends GetView<DrsUpdateDetailController> {
                                         keyboardType: TextInputType.number,
                                         hintText: "Enter Close KM",
                                         validator: (val) => val == null || val.isEmpty ? "Required" : null,
+                                      ),
+                                      const SizedBox(height: 12),
+                                      const Text(
+                                        "Delivery Date",
+                                        style: TextStyle(fontSize: 12, color: Colors.grey, fontWeight: FontWeight.bold),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      Obx(
+                                        () => InkWell(
+                                          onTap: () => controller.pickDeliveryDate(context),
+                                          borderRadius: BorderRadius.circular(12),
+                                          child: Container(
+                                            width: double.infinity,
+                                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                                            decoration: BoxDecoration(
+                                              color: Colors.white,
+                                              borderRadius: BorderRadius.circular(12),
+                                              border: Border.all(color: Colors.grey.shade300),
+                                            ),
+                                            child: Row(
+                                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                              children: [
+                                                Text(
+                                                  DateFormat('dd/MM/yyyy').format(controller.selectedDeliveryDate.value),
+                                                  style: const TextStyle(
+                                                    fontSize: 14,
+                                                    fontWeight: FontWeight.w600,
+                                                    color: AppColors.darkBlue,
+                                                  ),
+                                                ),
+                                                const Icon(Icons.calendar_today_rounded, size: 18, color: AppColors.primaryBlue),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
                                       ),
                                     ],
                                   ),
@@ -227,8 +266,95 @@ class DrsUpdateDetailScreen extends GetView<DrsUpdateDetailController> {
               validator: (val) => isChecked && (val == null || val.isEmpty) ? "Required" : null,
             ),
           ],
+          Obx(() {
+            final isVendor = controller.isVendorUser.value;
+            return (isChecked && isVendor)
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SizedBox(height: 14),
+                      const Text(
+                        "POD Image",
+                        style: TextStyle(fontSize: 12, color: Colors.grey, fontWeight: FontWeight.bold),
+                      ),
+                      const SizedBox(height: 8),
+                      _buildPodUploadSection(detail, index),
+                    ],
+                  )
+                : const SizedBox.shrink();
+          }),
         ],
       ),
+    );
+  }
+
+  Widget _buildPodUploadSection(Map<String, dynamic> detail, int index) {
+    final File? podFile = detail['podFile'] as File?;
+
+    if (podFile != null) {
+      return Container(
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: Colors.grey.shade50,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: AppColors.primaryBlue.withValues(alpha: 0.3)),
+        ),
+        child: Row(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: Image.file(
+                podFile,
+                width: 55,
+                height: 55,
+                fit: BoxFit.cover,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                path.basename(podFile.path),
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.darkBlue),
+              ),
+            ),
+            IconButton(
+              onPressed: () => controller.removePodImage(index),
+              icon: const Icon(Icons.delete_outline_rounded, color: Colors.red),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Row(
+      children: [
+        Expanded(
+          child: OutlinedButton.icon(
+            onPressed: () => controller.pickPodImage(index, ImageSource.camera),
+            icon: const Icon(Icons.camera_alt_rounded, size: 18, color: AppColors.primaryBlue),
+            label: const Text("Camera", style: TextStyle(color: AppColors.primaryBlue, fontSize: 13)),
+            style: OutlinedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              side: const BorderSide(color: AppColors.primaryBlue),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: OutlinedButton.icon(
+            onPressed: () => controller.pickPodImage(index, ImageSource.gallery),
+            icon: const Icon(Icons.photo_library_rounded, size: 18, color: AppColors.primaryBlue),
+            label: const Text("Gallery", style: TextStyle(color: AppColors.primaryBlue, fontSize: 13)),
+            style: OutlinedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              side: const BorderSide(color: AppColors.primaryBlue),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            ),
+          ),
+        ),
+      ],
     );
   }
 

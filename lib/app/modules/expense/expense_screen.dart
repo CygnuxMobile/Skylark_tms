@@ -59,17 +59,8 @@ class ExpenseScreen extends GetView<ExpenseController> {
               _buildLabourTypeDropdown(),
               const SizedBox(height: 20),
 
-              // 8. From Location & To Location
+              // 8. From Location, To Location & Amount (Multi-row with auto-total)
               _buildLocationsRow(),
-              const SizedBox(height: 20),
-
-              // 9. Amount (₹)
-              _buildTextField(
-                "Amount (₹) *",
-                controller.amountController,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                hintText: "Enter Amount",
-              ),
               const SizedBox(height: 20),
 
               // 10. Bank Details (Bank Name, Account No, IFSC)
@@ -685,70 +676,87 @@ class ExpenseScreen extends GetView<ExpenseController> {
 
   // Default Against No. Section for other categories
   Widget _buildDefaultAgainstDocSection() {
-    return Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(
-          flex: 2,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text("DocType", style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.darkBlue)),
-              const SizedBox(height: 8),
-              Obx(() {
-                String? selectedKey;
-                try {
-                  selectedKey = controller.docTypes.entries
-                      .firstWhere((entry) => entry.value == controller.selectedDocType.value)
-                      .key;
-                } catch (_) {
-                  selectedKey = null;
-                }
-
-                return CustomSearchDropdown<String>(
-                  items: controller.docTypes.keys.toList(),
-                  hintText: "DocType",
-                  selectedItem: selectedKey,
-                  onSelected: (val) {
-                    if (val != null) {
-                      controller.selectedDocType.value = controller.docTypes[val]!;
+        Row(
+          children: [
+            Expanded(
+              flex: 2,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text("DocType", style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.darkBlue)),
+                  const SizedBox(height: 8),
+                  Obx(() {
+                    String? selectedKey;
+                    try {
+                      selectedKey = controller.docTypes.entries
+                          .firstWhere((entry) => entry.value == controller.selectedDocType.value)
+                          .key;
+                    } catch (_) {
+                      selectedKey = null;
                     }
-                  },
-                );
-              }),
-            ],
-          ),
+
+                    return CustomSearchDropdown<String>(
+                      items: controller.docTypes.keys.toList(),
+                      hintText: "DocType",
+                      selectedItem: selectedKey,
+                      onSelected: (val) {
+                        if (val != null) {
+                          controller.selectedDocType.value = controller.docTypes[val]!;
+                        }
+                      },
+                    );
+                  }),
+                ],
+              ),
+            ),
+            const SizedBox(width: 15),
+            Expanded(
+              flex: 3,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text("Docket/ PRS/DRS *", style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.darkBlue)),
+                  const SizedBox(height: 8),
+                  Obx(() => CustomTextField(
+                        controller: controller.againstController,
+                        hintText: "Enter No.",
+                        isLoading: controller.isValidatingDoc.value,
+                        suffixIcon: controller.againstController.text.isNotEmpty
+                            ? Icon(
+                                controller.isDocValid.value ? Icons.check_circle : Icons.error,
+                                color: controller.isDocValid.value ? Colors.green : Colors.red,
+                                size: 20,
+                              )
+                            : null,
+                        onChanged: (val) {
+                          if (val.length >= 3) {
+                            controller.validateDocument(val);
+                          } else {
+                            controller.isDocValid.value = false;
+                            controller.docValidationMessage.value = "";
+                          }
+                        },
+                      )),
+                ],
+              ),
+            ),
+          ],
         ),
-        const SizedBox(width: 15),
-        Expanded(
-          flex: 3,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text("Docket/ PRS/DRS *", style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.darkBlue)),
-              const SizedBox(height: 8),
-              Obx(() => CustomTextField(
-                    controller: controller.againstController,
-                    hintText: "Enter No.",
-                    isLoading: controller.isValidatingDoc.value,
-                    suffixIcon: controller.againstController.text.isNotEmpty
-                        ? Icon(
-                            controller.isDocValid.value ? Icons.check_circle : Icons.error,
-                            color: controller.isDocValid.value ? Colors.green : Colors.red,
-                            size: 20,
-                          )
-                        : null,
-                    onChanged: (val) {
-                      if (val.length >= 3) {
-                        controller.validateDocument(val);
-                      } else {
-                        controller.isDocValid.value = false;
-                        controller.docValidationMessage.value = "";
-                      }
-                    },
-                  )),
-            ],
-          ),
-        ),
+        Obx(() => controller.docValidationMessage.value.isNotEmpty
+            ? Padding(
+                padding: const EdgeInsets.only(top: 6, left: 4),
+                child: Text(
+                  controller.docValidationMessage.value,
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: controller.isDocValid.value ? Colors.green : Colors.red,
+                  ),
+                ),
+              )
+            : const SizedBox.shrink()),
       ],
     );
   }
@@ -761,7 +769,7 @@ class ExpenseScreen extends GetView<ExpenseController> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Text(
-          "Labour Type *",
+          "Labour Type",
           style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.darkBlue),
         ),
         const SizedBox(height: 8),
@@ -781,26 +789,169 @@ class ExpenseScreen extends GetView<ExpenseController> {
   }
 
   // ==========================================
-  // 6. From Location * & To Location *
+  // 8. From Location *, To Location * & Amount * (Multi-row + Auto Total)
   // ==========================================
   Widget _buildLocationsRow() {
-    return Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(
-          child: _buildTextField(
-            "From Location *",
-            controller.fromLocationController,
-            hintText: "e.g. Delhi (Branch)",
-          ),
+        Row(
+          children: [
+            Expanded(
+              child: _buildTextField(
+                "From Location *",
+                controller.fromLocationController,
+                hintText: "e.g. Delhi (Branch)",
+              ),
+            ),
+            const SizedBox(width: 15),
+            Expanded(
+              child: _buildTextField(
+                "To Location *",
+                controller.toLocationController,
+                hintText: "e.g. IGI Airport, Delhi",
+              ),
+            ),
+          ],
         ),
-        const SizedBox(width: 15),
-        Expanded(
-          child: _buildTextField(
-            "To Location *",
-            controller.toLocationController,
-            hintText: "e.g. IGI Airport, Delhi",
-          ),
+        const SizedBox(height: 15),
+        const Text(
+          "Amount (₹) *",
+          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.darkBlue),
         ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: CustomTextField(
+                controller: controller.amountController,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                hintText: "Enter Amount",
+              ),
+            ),
+            Obx(() {
+              if (!controller.isConveyanceExpense) {
+                return const SizedBox.shrink();
+              }
+              return Row(
+                children: [
+                  const SizedBox(width: 10),
+                  ElevatedButton(
+                    onPressed: () => controller.addLocationEntry(),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primaryBlue,
+                      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      elevation: 0,
+                    ),
+                    child: const Row(
+                      children: [
+                        Icon(Icons.add, size: 18, color: Colors.white),
+                        SizedBox(width: 4),
+                        Text("Add", style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+                      ],
+                    ),
+                  ),
+                ],
+              );
+            }),
+          ],
+        ),
+        Obx(() {
+          if (!controller.isConveyanceExpense || controller.locationEntries.isEmpty) {
+            return const SizedBox.shrink();
+          }
+          return Container(
+            margin: const EdgeInsets.only(top: 12),
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: Colors.grey.shade200),
+            ),
+            child: Column(
+              children: [
+                ...List.generate(controller.locationEntries.length, (index) {
+                  final item = controller.locationEntries[index];
+                  final from = (item['from'] ?? '').toString();
+                  final to = (item['to'] ?? '').toString();
+                  final amt = ((item['amount'] as num?)?.toDouble() ?? 0.0).toStringAsFixed(2);
+                  return Container(
+                    margin: EdgeInsets.only(
+                      bottom: index == controller.locationEntries.length - 1 ? 8 : 8,
+                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: AppColors.primaryBlue.withValues(alpha: 0.06),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: AppColors.primaryBlue.withValues(alpha: 0.25)),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.location_on_outlined, size: 16, color: AppColors.primaryBlue),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            "$from → $to",
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.darkBlue,
+                            ),
+                          ),
+                        ),
+                        Text(
+                          "₹$amt",
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.primaryBlue,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        InkWell(
+                          onTap: () => controller.removeLocationEntry(index),
+                          child: const Padding(
+                            padding: EdgeInsets.all(2),
+                            child: Icon(Icons.close, size: 18, color: Colors.red),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                }),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: AppColors.darkBlue.withValues(alpha: 0.06),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        "Total (${controller.locationEntries.length} ${controller.locationEntries.length == 1 ? 'entry' : 'entries'})",
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.darkBlue,
+                        ),
+                      ),
+                      Text(
+                        "₹${controller.totalLocationAmount.toStringAsFixed(2)}",
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.primaryBlue,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          );
+        }),
       ],
     );
   }
@@ -944,7 +1095,7 @@ class ExpenseScreen extends GetView<ExpenseController> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const Text(
-                        "Upload Receipt",
+                        "Upload Receipt *",
                         style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: AppColors.darkBlue),
                       ),
                       Text("JPG, PNG or PDF (Max 5 MB)", style: TextStyle(color: Colors.grey.shade500, fontSize: 12)),

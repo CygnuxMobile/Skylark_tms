@@ -198,31 +198,28 @@ class PrsScreen extends GetView<PrsController> {
                     ),
   
                     _buildLabel("Cnote No"),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: CustomTextField(
-                            controller: controller.cnoteController,
-                            hintText: "Enter Cnote No",
-                            keyboardType: TextInputType.text,
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton.icon(
+                        onPressed: controller.showSelectDocketBottomSheet,
+                        icon: const Icon(Icons.add_circle_outline_rounded, color: Colors.white),
+                        label: const Text(
+                          "Add Cnote",
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 15,
+                            fontWeight: FontWeight.bold,
                           ),
                         ),
-                        const SizedBox(width: 10),
-                        Obx(() => controller.isValidatingCnote.value
-                            ? const Padding(
-                                padding: EdgeInsets.all(8.0),
-                                child: SizedBox(
-                                  height: 24,
-                                  width: 24,
-                                  child: CircularProgressIndicator(strokeWidth: 2),
-                                ),
-                              )
-                            : IconButton(
-                                onPressed: controller.addCnote,
-                                icon: const Icon(Icons.add_circle,
-                                    color: AppColors.primaryBlue, size: 35),
-                              )),
-                      ],
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.primaryBlue,
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(15),
+                          ),
+                          elevation: 0,
+                        ),
+                      ),
                     ),
                     const SizedBox(height: 10),
                     Obx(

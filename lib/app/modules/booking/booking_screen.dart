@@ -483,7 +483,12 @@ class BookingScreen extends GetView<BookingController> {
                             focusNode: controller.pkgsFocus,
                             hintText: '0',
                             keyboardType: TextInputType.number,
-                            validator: (value) => value == null || value.isEmpty ? 'Required' : null,
+                            validator: (value) {
+                              if (value == null || value.trim().isEmpty) return 'Required';
+                              final parsed = int.tryParse(value.trim());
+                              if (parsed == null || parsed <= 0) return 'Required';
+                              return null;
+                            },
                           ),
                         ],
                       ),
@@ -499,7 +504,12 @@ class BookingScreen extends GetView<BookingController> {
                             focusNode: controller.aWeightFocus,
                             hintText: '0.00',
                             keyboardType: TextInputType.number,
-                            validator: (value) => value == null || value.isEmpty ? 'Required' : null,
+                            validator: (value) {
+                              if (value == null || value.trim().isEmpty) return 'Required';
+                              final parsed = double.tryParse(value.trim());
+                              if (parsed == null || parsed < 1) return 'Min weight 1';
+                              return null;
+                            },
                           ),
                         ],
                       ),

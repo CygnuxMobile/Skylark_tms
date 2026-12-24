@@ -17,7 +17,6 @@ class PrsController extends GetxController {
   final ApiService _apiService = Get.find<ApiService>();
 
   final originController = TextEditingController();
-  final cnoteController = TextEditingController();
   final cdNoController = TextEditingController();
   var origin = ''.obs;
   var selectedOrigin = Rxn<LocationModel>();
@@ -55,8 +54,12 @@ class PrsController extends GetxController {
   var isLoadingTripSheets = false.obs;
   final RxList<String> selectedCnotes = <String>[].obs;
   final RxList<Map<String, dynamic>> selectedCnoteData = <Map<String, dynamic>>[].obs;
-  var isValidatingCnote = false.obs;
   var isSubmitting = false.obs;
+
+  final RxList<Map<String, dynamic>> availableDockets = <Map<String, dynamic>>[].obs;
+  final RxSet<String> tempSelectedDocketNos = <String>{}.obs;
+  var isLoadingAvailableDockets = false.obs;
+  var searchQuery = ''.obs;
 
   @override
   void onInit() {
@@ -243,80 +246,234 @@ class PrsController extends GetxController {
   @override
   void onClose() {
     originController.dispose();
-    cnoteController.dispose();
     cdNoController.dispose();
     super.onClose();
   }
 
-  Future<void> addCnote() async {
-    final cnote = cnoteController.text.trim();
-    if (cnote.isEmpty) return;
-
-    if (selectedCnotes.contains(cnote)) {
-      Get.snackbar("Error", "Cnote already added", snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red, colorText: Colors.white);
-      return;
-    }
-
+  Future<void> fetchAvailableDockets() async {
     try {
-      isValidatingCnote.value = true;
+      isLoadingAvailableDockets.value = true;
+      availableDockets.clear();
+      tempSelectedDocketNos.assignAll(selectedCnotes);
+
       final location = _storageService.getLocation();
       final user = _storageService.getUser();
 
       final now = DateTime.now();
-      final fromDate = now.subtract(const Duration(days: 365));
       final dateFormat = DateFormat('dd MMM yyyy');
+      final todayStr = dateFormat.format(now);
 
       final body = {
-        "fromdt": dateFormat.format(fromDate),
-        "todt": dateFormat.format(now),
+        "fromdt": todayStr,
+        "todt": todayStr,
         "dttyp": "1",
         "paybas": "All",
         "trn": "All",
         "bustyp": "All",
-        "status": "P",
+        "status": "All",
         "doctyp": "PRS",
         "baseLocationCode": location?.locCode ?? "",
-        "docketList": cnote,
+        "docketList": "",
         "alloted_To": "",
-        "loadingBy": "XX9",
+        "loadingBy": "",
         "chrgType": "",
         "baseCompanyCode": user?.baseCompanyCode ?? "",
+        "baseuserCode": user?.userId ?? "",
       };
 
       final response = await _apiService.post(AppConstants.getAvailableDocketUrl, data: body);
 
       if (response.statusCode == 200 && response.data != null) {
+        List<dynamic> data = [];
         dynamic responseData = response.data['data'];
-        bool isValid = false;
-        Map<String, dynamic>? docketData;
-
-        if (responseData != null) {
-          if (responseData is List && responseData.isNotEmpty) {
-            isValid = true;
-            docketData = responseData[0];
-          } else if (responseData is Map && responseData.isNotEmpty) {
-            isValid = true;
-            docketData = responseData as Map<String, dynamic>;
-          }
+        if (responseData is List) {
+          data = responseData;
+        } else if (responseData is Map && responseData['docketlist'] is List) {
+          data = responseData['docketlist'];
+        } else if (response.data is List) {
+          data = response.data;
         }
 
-        if (isValid && docketData != null) {
-          selectedCnotes.add(cnote);
-          selectedCnoteData.add(docketData);
-          cnoteController.clear();
-        } else {
-          cnoteController.clear();
-          Get.snackbar("Invalid Cnote", "This Cnote number is not available for PRS.", snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.orange, colorText: Colors.white);
-        }
-      } else {
-        Get.snackbar("Error", "Failed to validate Cnote", snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red, colorText: Colors.white);
+        availableDockets.assignAll(data.cast<Map<String, dynamic>>());
       }
     } catch (e) {
-      debugPrint("Error validating Cnote: $e");
-      Get.snackbar("Error", "An error occurred while validating Cnote", snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red, colorText: Colors.white);
+      debugPrint("Error fetching available dockets: $e");
+      CustomSnackbar.error(title: "Error", message: "Failed to fetch available dockets");
     } finally {
-      isValidatingCnote.value = false;
+      isLoadingAvailableDockets.value = false;
     }
+  }
+
+  void showSelectDocketBottomSheet() {
+    fetchAvailableDockets();
+    searchQuery.value = '';
+
+    Get.bottomSheet(
+      SafeArea(
+        child: Material(
+          color: Colors.white,
+          borderRadius: const BorderRadius.only(
+            topLeft: Radius.circular(25),
+            topRight: Radius.circular(25),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Container(
+            constraints: BoxConstraints(maxHeight: Get.height * 0.75),
+            padding: const EdgeInsets.all(20),
+            child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: Colors.grey.shade300,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+            ),
+            const SizedBox(height: 15),
+            const Text(
+              "Select Cnotes / Dockets",
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.darkBlue),
+            ),
+            const SizedBox(height: 15),
+            TextField(
+              decoration: InputDecoration(
+                hintText: "Search Docket No...",
+                prefixIcon: const Icon(Icons.search),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              ),
+              onChanged: (val) => searchQuery.value = val,
+            ),
+            const SizedBox(height: 15),
+            Expanded(
+              child: Obx(() {
+                if (isLoadingAvailableDockets.value) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+
+                final query = searchQuery.value.toLowerCase();
+                final filtered = availableDockets.where((d) {
+                  final dockNo = (d['dockno'] ?? '').toString().toLowerCase();
+                  return query.isEmpty || dockNo.contains(query);
+                }).toList();
+
+                if (filtered.isEmpty) {
+                  return const Center(
+                    child: Text("No available dockets found", style: TextStyle(color: Colors.grey)),
+                  );
+                }
+
+                final filteredDockNos = filtered
+                    .map((d) => d['dockno']?.toString() ?? '')
+                    .where((s) => s.isNotEmpty)
+                    .toList();
+
+                return Column(
+                  children: [
+                    Obx(() {
+                      final allSelected = filteredDockNos.isNotEmpty &&
+                          filteredDockNos.every((d) => tempSelectedDocketNos.contains(d));
+                      return CheckboxListTile(
+                        title: const Text(
+                          "Select All",
+                          style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.primaryBlue),
+                        ),
+                        value: allSelected,
+                        activeColor: AppColors.primaryBlue,
+                        onChanged: (bool? value) {
+                          if (value == true) {
+                            for (final dockNo in filteredDockNos) {
+                              if (!tempSelectedDocketNos.contains(dockNo)) {
+                                tempSelectedDocketNos.add(dockNo);
+                              }
+                            }
+                          } else {
+                            tempSelectedDocketNos.removeWhere((d) => filteredDockNos.contains(d));
+                          }
+                        },
+                      );
+                    }),
+                    const Divider(height: 1),
+                    Expanded(
+                      child: ListView.builder(
+                        itemCount: filtered.length,
+                        itemBuilder: (context, index) {
+                          final docket = filtered[index];
+                          final dockNo = docket['dockno']?.toString() ?? '';
+
+                          return Obx(() {
+                            final isSelected = tempSelectedDocketNos.contains(dockNo);
+                            return CheckboxListTile(
+                              title: Text(
+                                dockNo,
+                                style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.black87),
+                              ),
+                              value: isSelected,
+                              activeColor: AppColors.primaryBlue,
+                              onChanged: (bool? value) {
+                                if (value == true) {
+                                  tempSelectedDocketNos.add(dockNo);
+                                } else {
+                                  tempSelectedDocketNos.remove(dockNo);
+                                }
+                              },
+                            );
+                          });
+                        },
+                      ),
+                    ),
+                  ],
+                );
+              }),
+            ),
+            const SizedBox(height: 15),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: () {
+                  for (int i = selectedCnotes.length - 1; i >= 0; i--) {
+                    if (!tempSelectedDocketNos.contains(selectedCnotes[i])) {
+                      selectedCnotes.removeAt(i);
+                      selectedCnoteData.removeAt(i);
+                    }
+                  }
+                  for (var dockNo in tempSelectedDocketNos) {
+                    if (!selectedCnotes.contains(dockNo)) {
+                      final docketMap = availableDockets.firstWhereOrNull(
+                        (d) => d['dockno']?.toString() == dockNo,
+                      );
+                      if (docketMap != null) {
+                        selectedCnotes.add(dockNo);
+                        selectedCnoteData.add(docketMap);
+                      }
+                    }
+                  }
+                  Get.back();
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.primaryBlue,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+                child: const Text(
+                  "ADD SELECTED DOCKETS",
+                  style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white, letterSpacing: 1),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+      ),
+      ),
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      ignoreSafeArea: false,
+    );
   }
 
   void removeCnote(int index) {

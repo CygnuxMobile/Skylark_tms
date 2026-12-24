@@ -577,8 +577,8 @@ class BookingController extends GetxController {
                 } else {
                   consigneeType.value = 'Walk-In';
                   walkInNameController.text = consigneeName;
-                  walkInAddressController.text = details['csgeaddr']?.toString() ?? details['csgeAddress']?.toString() ?? '';
-                  walkInCityController.text = details['csgecity']?.toString() ?? details['csgeCity']?.toString() ?? '';
+                  walkInAddressController.text = details['csgnAdd']?.toString() ?? details['csgeaddr']?.toString() ?? details['csgeAddress']?.toString() ?? '';
+                  walkInCityController.text = details['toCity']?.toString() ?? details['csgecity']?.toString() ?? details['csgeCity']?.toString() ?? '';
                   walkInPincodeController.text = destPin;
                 }
               }
@@ -910,9 +910,9 @@ class BookingController extends GetxController {
         walkInNameFocus.requestFocus();
       } else if (consigneeType.value == 'Walk-In' && walkInPincodeController.text.length != 6) {
         walkInPincodeFocus.requestFocus();
-      } else if (pkgsController.text.isEmpty) {
+      } else if (pkgsController.text.trim().isEmpty || (int.tryParse(pkgsController.text.trim()) ?? 0) <= 0) {
         pkgsFocus.requestFocus();
-      } else if (aWeightController.text.isEmpty) {
+      } else if (aWeightController.text.trim().isEmpty || (double.tryParse(aWeightController.text.trim()) ?? 0) < 1) {
         aWeightFocus.requestFocus();
       } else if (invNoController.text.isEmpty) {
         invNoFocus.requestFocus();

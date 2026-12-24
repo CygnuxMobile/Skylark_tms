@@ -72,9 +72,10 @@ class ExpenseController extends GetxController {
   var isLoadingLabourTypes = false.obs;
   int _labourTypeRequestId = 0;
 
-  // From / To Locations
+  // From / To Locations (Multi-row with Amount)
   final fromLocationController = TextEditingController();
   final toLocationController = TextEditingController();
+  final RxList<Map<String, dynamic>> locationEntries = <Map<String, dynamic>>[].obs;
 
   // Multi-Docket for Delivery Expense
   final docketInputController = TextEditingController();
@@ -129,8 +130,12 @@ class ExpenseController extends GetxController {
   bool get isDropdownPayee => selectedPayeeType.value == 'EMPLOYEE' || selectedPayeeType.value == 'VENDOR';
   bool get isDeliveryExpense => isDeliveryExpenseName(selectedExpType.value);
   bool get isPickupExpense => isPickupExpenseName(selectedExpType.value);
+  bool get isConveyanceExpense =>
+      resolveBranchDocumentType() == 2 || isConveyanceExpenseName(selectedExpType.value);
 
   static bool isDeliveryExpenseName(String name) => name.toUpperCase().contains('DELIVERY');
+
+  static bool isConveyanceExpenseName(String name) => name.toUpperCase().contains('CONVEYANCE');
 
   static bool isPickupExpenseName(String name) {
     final upper = name.toUpperCase();
@@ -931,12 +936,17 @@ class ExpenseController extends GetxController {
   void onExpTypeChanged(String? type) {
     if (type == null) return;
     selectedExpType.value = type;
+    selectedDocType.value = isPickupExpense ? 'PRS' : 'DKT';
+    prsList.clear();
+    if (!isConveyanceExpense) {
+      locationEntries.clear();
+    }
 
-    if (isPickupExpense) {
-      selectedDocType.value = 'PRS';
-      fetchPrsList();
+    if (againstController.text.trim().length >= 3) {
+      validateDocument(againstController.text.trim());
     } else {
-      selectedDocType.value = 'DKT';
+      isDocValid.value = false;
+      docValidationMessage.value = "";
     }
 
     final matchedExp = expTypeItems.firstWhereOrNull(
@@ -1050,6 +1060,86 @@ class ExpenseController extends GetxController {
     return fallback;
   }
 
+  /// Calls `Operation/CheckDocketExpenseExists` uniformly across all expense types.
+  Future<Map<String, dynamic>> checkDocketExpenseExists(String docketNo) async {
+    final trimmedDocket = docketNo.trim().toUpperCase();
+    final locationCode = resolveSelectedBranchCode();
+    if (locationCode.isEmpty) {
+      return {
+        'ok': false,
+        'exists': false,
+        'docketNo': trimmedDocket,
+        'message': 'Please select Branch first',
+      };
+    }
+
+    try {
+      final response = await _apiService.get(
+        AppConstants.checkDocketExpenseExistsUrl,
+        queryParameters: {
+          'ExpenceType': resolveBranchDocumentType(),
+          'DocketNo': trimmedDocket,
+          'LocCode': locationCode,
+        },
+      );
+
+      final resData = response.data;
+      if (response.statusCode == 200 && resData is Map) {
+        final dynamic apiStatus = resData['status'] ?? resData['statusCode'];
+        final data = resData['data'];
+        if (apiStatus == 200 && data is Map) {
+          final bool isExists = data['isExpenseExists'] == true;
+          final String resolvedDocket =
+              (data['docketNo'] ?? trimmedDocket).toString().trim().toUpperCase();
+          final String msg = (data['message'] ?? resData['message'] ?? '').toString().trim();
+          return {
+            'ok': !isExists,
+            'exists': isExists,
+            'docketNo': resolvedDocket.isNotEmpty ? resolvedDocket : trimmedDocket,
+            'message': msg.isNotEmpty
+                ? msg
+                : (isExists
+                    ? 'Expense already exists for $trimmedDocket'
+                    : 'Valid Docket'),
+          };
+        }
+
+        final String errMsg = (resData['errors'] is Map && resData['errors']['message'] != null)
+            ? resData['errors']['message'].toString()
+            : (resData['message'] ?? 'Validation failed').toString();
+        return {
+          'ok': false,
+          'exists': false,
+          'docketNo': trimmedDocket,
+          'message': errMsg,
+        };
+      }
+
+      return {
+        'ok': false,
+        'exists': false,
+        'docketNo': trimmedDocket,
+        'message': 'Failed to validate docket',
+      };
+    } on DioException catch (e) {
+      debugPrint("Error checking docket expense exists: $e");
+      return {
+        'ok': false,
+        'exists': false,
+        'docketNo': trimmedDocket,
+        'message': _extractDioErrorMessage(e, "Failed to validate docket"),
+      };
+    } catch (e) {
+      debugPrint("Error checking docket expense exists: $e");
+      return {
+        'ok': false,
+        'exists': false,
+        'docketNo': trimmedDocket,
+        'message': 'An error occurred while validating docket',
+      };
+    }
+  }
+
   Future<bool> addDocket() async {
     if (isAddingDocket.value) return false;
     final searchNo = docketInputController.text.trim().toUpperCase();
@@ -1080,102 +1170,35 @@ class ExpenseController extends GetxController {
 
     try {
       isAddingDocket.value = true;
-      final response = await _apiService.get(
-        AppConstants.branchDocumentDetailUrl,
-        queryParameters: {
-          'Type': resolveBranchDocumentType(),
-          'SearchNo': searchNo,
-          'Location': locationCode,
-        },
-      );
+      final result = await checkDocketExpenseExists(searchNo);
+      if (result['ok'] != true) {
+        Get.snackbar(
+          result['exists'] == true ? "Expense Already Exists" : "Invalid Document",
+          (result['message'] ?? 'Validation failed').toString(),
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: Colors.red,
+          colorText: Colors.white,
+        );
+        return false;
+      }
 
-      if (response.statusCode == 200 && response.data != null) {
-        final docs = parseBranchDocumentDetails(response.data);
-        if (docs.isEmpty) {
-          final errorMsg = extractBranchDocumentError(response.data) ?? 'No Record Found';
-          Get.snackbar(
-            "Invalid Document",
-            errorMsg,
-            snackPosition: SnackPosition.BOTTOM,
-            backgroundColor: Colors.red,
-            colorText: Colors.white,
-          );
-          return false;
-        }
-
-        final newDocs = <Map<String, dynamic>>[];
-        int skippedCount = 0;
-        for (final doc in docs) {
-          final docketNo = (doc['docketNo'] ?? '').toString();
-          if (docketNo.isEmpty) continue;
-          if (docketList.contains(docketNo) || newDocs.any((d) => d['docketNo'] == docketNo)) {
-            skippedCount++;
-          } else {
-            newDocs.add(doc);
-          }
-        }
-
-        if (newDocs.isEmpty) {
-          Get.snackbar(
-            "Notice",
-            docs.length == 1
-                ? "Docket ${docs.first['docketNo']} is already added"
-                : "All ${docs.length} docket(s) from $searchNo are already added",
-            snackPosition: SnackPosition.BOTTOM,
-            backgroundColor: Colors.orange,
-            colorText: Colors.white,
-          );
-          docketInputController.clear();
-          return true;
-        }
-
-        for (final doc in newDocs) {
-          docketList.add(doc['docketNo'].toString());
-          docketDetails.add(doc);
-        }
+      final resolvedDocketNo = (result['docketNo'] ?? searchNo).toString().trim().toUpperCase();
+      if (docketList.contains(resolvedDocketNo)) {
+        Get.snackbar(
+          "Notice",
+          "Docket $resolvedDocketNo is already added",
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: Colors.orange,
+          colorText: Colors.white,
+        );
         docketInputController.clear();
-
-        if (newDocs.length > 1 || skippedCount > 0) {
-          final skippedSuffix = skippedCount > 0 ? ' ($skippedCount already added)' : '';
-          Get.snackbar(
-            "Success",
-            "Added ${newDocs.length} docket(s)$skippedSuffix",
-            snackPosition: SnackPosition.BOTTOM,
-            backgroundColor: Colors.green,
-            colorText: Colors.white,
-          );
-        }
         return true;
       }
 
-      Get.snackbar(
-        "Error",
-        "Failed to fetch document details",
-        snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: Colors.red,
-        colorText: Colors.white,
-      );
-      return false;
-    } on DioException catch (e) {
-      debugPrint("Error fetching branch document detail: $e");
-      Get.snackbar(
-        "Error",
-        _extractDioErrorMessage(e, "Failed to fetch document details"),
-        snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: Colors.red,
-        colorText: Colors.white,
-      );
-      return false;
-    } catch (e) {
-      debugPrint("Error fetching branch document detail: $e");
-      Get.snackbar(
-        "Error",
-        "An error occurred while fetching document details",
-        snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: Colors.red,
-        colorText: Colors.white,
-      );
-      return false;
+      docketList.add(resolvedDocketNo);
+      docketDetails.add({'docketNo': resolvedDocketNo});
+      docketInputController.clear();
+      return true;
     } finally {
       isAddingDocket.value = false;
     }
@@ -1224,7 +1247,7 @@ class ExpenseController extends GetxController {
   }
 
   Future<void> validateDocument(String docNo) async {
-    if (docNo.isEmpty) {
+    if (docNo.trim().isEmpty) {
       isDocValid.value = false;
       docValidationMessage.value = "";
       return;
@@ -1232,28 +1255,9 @@ class ExpenseController extends GetxController {
 
     try {
       isValidatingDoc.value = true;
-      final response = await _apiService.get(
-        AppConstants.validateDocumentUrl,
-        queryParameters: {'docNo': docNo, 'docType': selectedDocType.value},
-      );
-
-      if (response.data != null) {
-        final status = response.data['status'];
-        if (status == 200) {
-          isDocValid.value = true;
-          docValidationMessage.value = response.data['message'] ?? "Valid Document";
-        } else {
-          isDocValid.value = false;
-          if (response.data['errors'] != null && response.data['errors']['message'] != null) {
-            docValidationMessage.value = response.data['errors']['message'];
-          } else {
-            docValidationMessage.value = response.data['message'] ?? "Invalid Document";
-          }
-        }
-      } else {
-        isDocValid.value = false;
-        docValidationMessage.value = "Validation failed";
-      }
+      final result = await checkDocketExpenseExists(docNo);
+      isDocValid.value = result['ok'] == true;
+      docValidationMessage.value = (result['message'] ?? '').toString();
     } catch (e) {
       debugPrint("Error validating document: $e");
       isDocValid.value = false;
@@ -1317,6 +1321,80 @@ class ExpenseController extends GetxController {
     }
   }
 
+  double get totalLocationAmount => locationEntries.fold<double>(
+        0.0,
+        (sum, item) => sum + ((item['amount'] as num?)?.toDouble() ?? 0.0),
+      );
+
+  double get resolvedTotalAmount {
+    if (isConveyanceExpense && locationEntries.isNotEmpty) {
+      return double.parse(totalLocationAmount.toStringAsFixed(2));
+    }
+    return double.tryParse(amountController.text.trim()) ?? 0.0;
+  }
+
+  String get resolvedFromLocation {
+    if (isConveyanceExpense && locationEntries.isNotEmpty) {
+      final uniqueFrom = <String>[];
+      for (final item in locationEntries) {
+        final from = (item['from'] ?? '').toString().trim();
+        if (from.isNotEmpty && !uniqueFrom.contains(from)) {
+          uniqueFrom.add(from);
+        }
+      }
+      return uniqueFrom.join(', ');
+    }
+    return fromLocationController.text.trim();
+  }
+
+  String get resolvedToLocation {
+    if (isConveyanceExpense && locationEntries.isNotEmpty) {
+      return locationEntries
+          .map((item) => (item['to'] ?? '').toString().trim())
+          .where((to) => to.isNotEmpty)
+          .join(', ');
+    }
+    return toLocationController.text.trim();
+  }
+
+  bool addLocationEntry() {
+    final from = fromLocationController.text.trim();
+    final to = toLocationController.text.trim();
+    final amt = double.tryParse(amountController.text.trim());
+
+    if (from.isEmpty) {
+      Get.snackbar("Error", "Please enter From Location",
+          snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red, colorText: Colors.white);
+      return false;
+    }
+    if (to.isEmpty) {
+      Get.snackbar("Error", "Please enter To Location",
+          snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red, colorText: Colors.white);
+      return false;
+    }
+    if (amt == null || amt <= 0) {
+      Get.snackbar("Error", "Please enter a valid Amount",
+          snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red, colorText: Colors.white);
+      return false;
+    }
+
+    locationEntries.add({
+      'from': from,
+      'to': to,
+      'amount': amt,
+    });
+
+    toLocationController.clear();
+    amountController.clear();
+    return true;
+  }
+
+  void removeLocationEntry(int index) {
+    if (index >= 0 && index < locationEntries.length) {
+      locationEntries.removeAt(index);
+    }
+  }
+
   String _buildNarration() {
     List<String> items = [];
     if (selectedExpType.value.isNotEmpty) {
@@ -1325,11 +1403,11 @@ class ExpenseController extends GetxController {
     if (selectedLabourType.value.isNotEmpty) {
       items.add("Labour: ${selectedLabourType.value}");
     }
-    if (fromLocationController.text.trim().isNotEmpty) {
-      items.add("From: ${fromLocationController.text.trim()}");
+    if (resolvedFromLocation.isNotEmpty) {
+      items.add("From: $resolvedFromLocation");
     }
-    if (toLocationController.text.trim().isNotEmpty) {
-      items.add("To: ${toLocationController.text.trim()}");
+    if (resolvedToLocation.isNotEmpty) {
+      items.add("To: $resolvedToLocation");
     }
     if (descriptionController.text.trim().isNotEmpty) {
       items.add(descriptionController.text.trim());
@@ -1350,12 +1428,6 @@ class ExpenseController extends GetxController {
       return;
     }
 
-    if (selectedLabourType.value.trim().isEmpty) {
-      Get.snackbar("Error", "Please select Labour Type",
-          snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red, colorText: Colors.white);
-      return;
-    }
-
     // Validate and resolve any pending docket/PRS/DRS text entered in delivery mode
     if (isDeliveryExpense && docketInputController.text.trim().isNotEmpty) {
       final pendingSearch = docketInputController.text.trim().toUpperCase();
@@ -1367,8 +1439,17 @@ class ExpenseController extends GetxController {
       }
     }
 
-    final totalAmt = double.tryParse(amountController.text.trim());
-    if (amountController.text.trim().isEmpty || totalAmt == null || totalAmt <= 0) {
+    // If user already added location rows in Conveyance mode and also typed a pending row, include it
+    if (isConveyanceExpense &&
+        locationEntries.isNotEmpty &&
+        toLocationController.text.trim().isNotEmpty &&
+        amountController.text.trim().isNotEmpty) {
+      final added = addLocationEntry();
+      if (!added) return;
+    }
+
+    final totalAmt = resolvedTotalAmount;
+    if (totalAmt <= 0) {
       Get.snackbar("Error", "Please enter a valid amount",
           snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red, colorText: Colors.white);
       return;
@@ -1379,6 +1460,12 @@ class ExpenseController extends GetxController {
       ifscError.value = ifscValidationMsg;
       isIfscValid.value = false;
       Get.snackbar("Error", ifscValidationMsg,
+          snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red, colorText: Colors.white);
+      return;
+    }
+
+    if (frontDocument.value.trim().isEmpty) {
+      Get.snackbar("Error", "Please upload Receipt",
           snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red, colorText: Colors.white);
       return;
     }
@@ -1395,6 +1482,25 @@ class ExpenseController extends GetxController {
       Get.snackbar("Error", "Please enter or select a PRS number for Pick up charges",
           snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red, colorText: Colors.white);
       return;
+    }
+
+    // Validate non-delivery docket/document against CheckDocketExpenseExists before submitting
+    if (!isDeliveryExpense && againstController.text.trim().isNotEmpty) {
+      if (!isDocValid.value) {
+        await validateDocument(againstController.text.trim());
+      }
+      if (!isDocValid.value) {
+        Get.snackbar(
+          "Error",
+          docValidationMessage.value.isNotEmpty
+              ? docValidationMessage.value
+              : "Invalid Docket / Document",
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: Colors.red,
+          colorText: Colors.white,
+        );
+        return;
+      }
     }
 
     final branchCode = resolveSelectedBranchCode();
@@ -1425,8 +1531,8 @@ class ExpenseController extends GetxController {
         expenceType: resolveBranchDocumentType(),
         labourCodeId: labourCodeId,
         labourDesc: selectedLabourType.value.trim(),
-        fromLoc: fromLocationController.text.trim(),
-        toLoc: toLocationController.text.trim(),
+        fromLoc: resolvedFromLocation,
+        toLoc: resolvedToLocation,
         totalKm: totalKmController.text.trim(),
         floor: resolveSelectedFloorCode(),
         totalAmount: totalAmt,
@@ -1505,6 +1611,7 @@ class ExpenseController extends GetxController {
           docketDetails.clear();
           docketInputController.clear();
           toLocationController.clear();
+          locationEntries.clear();
           selectedLabourTypeItem.value = null;
           selectedLabourType.value = '';
           frontDocument.value = "";

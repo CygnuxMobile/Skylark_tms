@@ -28,6 +28,45 @@ class ManifestController extends GetxController {
   var isLoadingDetails = false.obs;
   var isSubmitting = false.obs;
   var detailData = <Map<String, dynamic>>[].obs;
+  final RxList<int> reducedDocketIndices = <int>[].obs;
+
+  bool get isVendorUser => _storageService.getUser()?.emptype == 3;
+
+  void updateDocketPkgs(int index, String value) {
+    if (index < 0 || index >= detailData.length) return;
+    final trimmed = value.trim();
+    if (trimmed.isEmpty) {
+      detailData[index]['pkgsno'] = null;
+      _refreshReducedIndices();
+      return;
+    }
+    final parsed = int.tryParse(trimmed);
+    if (parsed == null) return;
+    detailData[index]['pkgsno'] = parsed;
+    final orig = int.tryParse(detailData[index]['originalPkgs']?.toString() ?? '0') ?? 0;
+    if (parsed >= orig) {
+      detailData[index]['diffType'] = null;
+    }
+    _refreshReducedIndices();
+  }
+
+  void updateDocketDiffType(int index, String? diffType) {
+    if (index < 0 || index >= detailData.length) return;
+    detailData[index]['diffType'] = diffType;
+    reducedDocketIndices.refresh();
+  }
+
+  void _refreshReducedIndices() {
+    final List<int> indices = [];
+    for (int i = 0; i < detailData.length; i++) {
+      final orig = int.tryParse(detailData[i]['originalPkgs']?.toString() ?? '0') ?? 0;
+      final cur = int.tryParse(detailData[i]['pkgsno']?.toString() ?? '') ?? orig;
+      if (cur >= 0 && cur < orig) {
+        indices.add(i);
+      }
+    }
+    reducedDocketIndices.assignAll(indices);
+  }
 
   @override
   void onInit() {
@@ -69,7 +108,8 @@ class ManifestController extends GetxController {
         "toDate": dateFormat.format(toDate.value),
         "transportMode": "S",
         "baseComapnyCode": user?.baseCompanyCode ?? "C003",
-        "baseLocationCode": location?.locCode ?? "AHM"
+        "baseLocationCode": location?.locCode ?? "AHM",
+        "baseUserName": user?.userId ?? ""
       };
 
       final response = await _apiService.post(
@@ -118,7 +158,15 @@ class ManifestController extends GetxController {
 
       if (response.statusCode == 200 && response.data != null) {
         List<dynamic> data = response.data['data'] ?? [];
-        detailData.assignAll(data.map((e) => Map<String, dynamic>.from(e)).toList());
+        detailData.assignAll(
+          data.map((e) {
+            final map = Map<String, dynamic>.from(e);
+            map['originalPkgs'] = int.tryParse(map['pkgsno']?.toString() ?? '0') ?? 0;
+            map['diffType'] = null;
+            return map;
+          }).toList(),
+        );
+        reducedDocketIndices.clear();
       }
     } catch (e) {
       debugPrint("Error fetching details: $e");
@@ -135,6 +183,27 @@ class ManifestController extends GetxController {
     if (detailData.isEmpty) {
       CustomSnackbar.error(message: "No docket data found to submit");
       return;
+    }
+
+    if (isVendorUser) {
+      for (final item in detailData) {
+        final rawPkgs = item['pkgsno'];
+        final pkgs = rawPkgs == null ? -1 : (int.tryParse(rawPkgs.toString()) ?? -1);
+        final orig = int.tryParse(item['originalPkgs']?.toString() ?? '0') ?? 0;
+        final lrNo = item['dockNo'] ?? item['dockno'] ?? '';
+        if (pkgs < 0) {
+          CustomSnackbar.error(message: "Please enter valid Pc for LR $lrNo");
+          return;
+        }
+        if (pkgs > orig) {
+          CustomSnackbar.error(message: "Pc cannot exceed $orig for LR $lrNo");
+          return;
+        }
+        if (pkgs < orig && (item['diffType'] == null || item['diffType'].toString().isEmpty)) {
+          CustomSnackbar.error(message: "Please select Shortage/Damage for LR $lrNo");
+          return;
+        }
+      }
     }
 
     try {
@@ -167,41 +236,48 @@ class ManifestController extends GetxController {
         "loadingBy": "XX9",
         "mathadiDate": "0001-01-01T00:00:00.000Z",
         "isCPArr": "Y",
-        "stockUpdateDetails": detailData.map((e) => {
-          "tcno": e['tcno'] ?? "",
-          "dockNo": e['dockNo'] ?? "",
-          "dockSF": e['dockSF'] ?? ".",
-          "bkG_PKGSNO": e['bkG_PKGSNO'] ?? 0,
-          "pkgsno": e['pkgsno'] ?? 0,
-          "bkG_ACTUWT": e['bkG_ACTUWT'] ?? 0.0,
-          "actuwt": e['actuwt'] ?? 0.0,
-          "ac": "1",
-          "wi": "",
-          "cdelydt": "01/01/1900",
-          "delyreason": "-",
-          "dp": "2",
-          "coddodAmount": e['coddodAmount'] ?? 0,
-          "coddodcollected": e['coddodcollected'] ?? 0,
-          "coddod": e['coddod'] ?? "",
-          "isCounterDelivery": e['isCounterDelivery'] ?? false,
-          "shortageQty": 0,
-          "shortageWeight": 0,
-          "shortageReason": "",
-          "shortageRemarks": "",
-          "pilferageQty": 0,
-          "pilferageWeight": 0,
-          "pilferageReason": "",
-          "pilferageRemarks": "",
-          "damageQry": 0,
-          "damageWeight": 0,
-          "damageReason": "",
-          "damageRemarks": "",
-          "isCODDODChar": e['isCODDODChar'] ?? "",
-          "delyperson": "-",
-          "isAllgood": false,
-          "isCheckRemarks": remark,
-          "pilferageFileName": [],
-          "damageFileName": []
+        "stockUpdateDetails": detailData.map((e) {
+          final int origPkgs = int.tryParse(e['originalPkgs']?.toString() ?? '0') ?? 0;
+          final int curPkgs = int.tryParse(e['pkgsno']?.toString() ?? '') ?? origPkgs;
+          final int diff = (isVendorUser && curPkgs < origPkgs) ? (origPkgs - curPkgs) : 0;
+          final String diffType = e['diffType']?.toString() ?? '';
+
+          return {
+            "tcno": e['tcno'] ?? "",
+            "dockNo": e['dockNo'] ?? "",
+            "dockSF": e['dockSF'] ?? ".",
+            "bkG_PKGSNO": e['bkG_PKGSNO'] ?? 0,
+            "pkgsno": curPkgs,
+            "bkG_ACTUWT": e['bkG_ACTUWT'] ?? 0.0,
+            "actuwt": e['actuwt'] ?? 0.0,
+            "ac": "1",
+            "wi": "",
+            "cdelydt": "01/01/1900",
+            "delyreason": "-",
+            "dp": "2",
+            "coddodAmount": e['coddodAmount'] ?? 0,
+            "coddodcollected": e['coddodcollected'] ?? 0,
+            "coddod": e['coddod'] ?? "",
+            "isCounterDelivery": e['isCounterDelivery'] ?? false,
+            "shortageQty": (diff > 0 && diffType == 'Shortage') ? diff : 0,
+            "shortageWeight": 0,
+            "shortageReason": "",
+            "shortageRemarks": (diff > 0 && diffType == 'Shortage') ? remark : "",
+            "pilferageQty": 0,
+            "pilferageWeight": 0,
+            "pilferageReason": "",
+            "pilferageRemarks": "",
+            "damageQry": (diff > 0 && diffType == 'Damage') ? diff : 0,
+            "damageWeight": 0,
+            "damageReason": "",
+            "damageRemarks": (diff > 0 && diffType == 'Damage') ? remark : "",
+            "isCODDODChar": e['isCODDODChar'] ?? "",
+            "delyperson": "-",
+            "isAllgood": false,
+            "isCheckRemarks": remark,
+            "pilferageFileName": [],
+            "damageFileName": []
+          };
         }).toList()
       };
       final response = await _apiService.post(

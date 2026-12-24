@@ -1,6 +1,12 @@
+import 'dart:io';
+import 'package:dio/dio.dart' as dio;
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:image/image.dart' as img;
+import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
+import 'package:path/path.dart' as path;
+import 'package:path_provider/path_provider.dart';
 import 'package:skylark/app/core/values/app_colors.dart';
 import 'package:skylark/app/core/values/app_constants.dart';
 import 'package:skylark/app/data/models/drs_update_model.dart';
@@ -23,16 +29,56 @@ class DrsUpdateDetailController extends GetxController {
   final RxList<dynamic> undeliveredReasons = <dynamic>[].obs;
 
   final closeKmController = TextEditingController();
+  final Rx<DateTime> selectedDeliveryDate = DateTime.now().obs;
 
   final Map<int, TextEditingController> deliveredPkgsControllers = {};
   final Map<int, TextEditingController> remarkControllers = {};
+  final ImagePicker _picker = ImagePicker();
+  static const int maxPodSizeBytes = 1024 * 1024; // 1 MB
+  final RxBool isVendorUser = false.obs;
 
   @override
   void onInit() {
     super.onInit();
+    checkVendorUser();
     fetchReasons();
     if (Get.arguments != null && Get.arguments['pdcno'] != null) {
       fetchDrsDetails(Get.arguments['pdcno']);
+    }
+  }
+
+  Future<void> checkVendorUser() async {
+    try {
+      final user = _storageService.getUser();
+      final userId = (user?.userId ?? "").trim().toUpperCase();
+      final branchCode = (_storageService.getLocation()?.locCode ?? user?.branchCode ?? "").trim();
+
+      if (userId.isEmpty || branchCode.isEmpty) {
+        isVendorUser.value = false;
+        return;
+      }
+
+      final response = await _apiService.get(
+        AppConstants.vendorListByBranchUrl,
+        queryParameters: {'BRCD': branchCode},
+      );
+
+      if (response.statusCode == 200 && response.data != null) {
+        List<dynamic> data = [];
+        if (response.data['data'] is List) {
+          data = response.data['data'];
+        } else if (response.data is List) {
+          data = response.data;
+        }
+        isVendorUser.value = data.any(
+          (e) => (e['userId'] ?? '').toString().trim().toUpperCase() == userId,
+        );
+      } else {
+        isVendorUser.value = false;
+      }
+    } catch (e) {
+      debugPrint("Error checking vendor user: $e");
+      isVendorUser.value = false;
     }
   }
 
@@ -65,6 +111,9 @@ class DrsUpdateDetailController extends GetxController {
         if (responseData != null) {
           drsHeaderData.value = responseData;
           closeKmController.text = ((responseData['start_KM'] ?? 0) + 5).toString();
+          final minDate = drsMinDate;
+          final today = DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day);
+          selectedDeliveryDate.value = (minDate != null && today.isBefore(minDate)) ? minDate : today;
           
           if (responseData['drsDetail'] != null && responseData['drsDetail'] is List) {
             deliveredPkgsControllers.clear();
@@ -124,6 +173,123 @@ class DrsUpdateDetailController extends GetxController {
     return remarkControllers.putIfAbsent(index, () => TextEditingController(text: initialValue));
   }
 
+  Future<void> pickPodImage(int index, ImageSource source) async {
+    try {
+      final XFile? picked = await _picker.pickImage(
+        source: source,
+        imageQuality: 70,
+        maxWidth: 1600,
+        maxHeight: 1600,
+        preferredCameraDevice: CameraDevice.rear,
+      );
+      if (picked == null) return;
+
+      final detail = Map<String, dynamic>.from(drsDetailList[index]);
+      final docketNo = (detail['dockno'] ?? 'docket').toString();
+      final compressedFile = await _compressToMax1Mb(File(picked.path), docketNo);
+
+      if (compressedFile == null) {
+        Get.snackbar(
+          "Image Too Large",
+          "Unable to compress image under 1 MB. Please select a smaller image.",
+          backgroundColor: Colors.red,
+          colorText: Colors.white,
+        );
+        return;
+      }
+
+      detail['podFile'] = compressedFile;
+      detail['podFileSizeKb'] = (compressedFile.lengthSync() / 1024).toStringAsFixed(1);
+      drsDetailList[index] = detail;
+    } catch (e) {
+      debugPrint("Error picking/compressing POD image: $e");
+      Get.snackbar("Error", "Failed to process image", backgroundColor: Colors.red, colorText: Colors.white);
+    }
+  }
+
+  void removePodImage(int index) {
+    final detail = Map<String, dynamic>.from(drsDetailList[index]);
+    detail.remove('podFile');
+    detail.remove('podFileSizeKb');
+    drsDetailList[index] = detail;
+  }
+
+  Future<File?> _compressToMax1Mb(File file, String docketNo) async {
+    final safeDocketNo = docketNo.trim().replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
+    final tempDir = await getTemporaryDirectory();
+    final targetPath = path.join(
+      tempDir.path,
+      '$safeDocketNo.jpg',
+    );
+    await FileImage(File(targetPath)).evict();
+
+    final originalBytes = await file.readAsBytes();
+    if (originalBytes.length <= maxPodSizeBytes) {
+      return File(targetPath).writeAsBytes(originalBytes, flush: true);
+    }
+
+    img.Image? decoded = img.decodeImage(originalBytes);
+    if (decoded == null) return null;
+
+    if (decoded.width > 1280 || decoded.height > 1280) {
+      decoded = img.copyResize(
+        decoded,
+        width: decoded.width >= decoded.height ? 1280 : null,
+        height: decoded.height > decoded.width ? 1280 : null,
+      );
+    }
+
+    for (int quality = 75; quality >= 20; quality -= 15) {
+      final jpgBytes = img.encodeJpg(decoded, quality: quality);
+      if (jpgBytes.length <= maxPodSizeBytes) {
+        return File(targetPath).writeAsBytes(jpgBytes, flush: true);
+      }
+    }
+
+    final smaller = img.copyResize(decoded, width: (decoded.width * 0.6).round());
+    final jpgBytes = img.encodeJpg(smaller, quality: 50);
+    if (jpgBytes.length <= maxPodSizeBytes) {
+      return File(targetPath).writeAsBytes(jpgBytes, flush: true);
+    }
+
+    return null;
+  }
+
+  DateTime? get drsMinDate {
+    final raw = drsHeaderData.value?['pdC_Dt']?.toString().trim() ?? '';
+    if (raw.isEmpty) return null;
+    DateTime? dt = DateTime.tryParse(raw);
+    for (final fmt in ['dd/MM/yyyy', 'dd MMM yyyy', 'dd-MMM-yyyy', 'dd MMMM yyyy']) {
+      if (dt != null) break;
+      try {
+        dt = DateFormat(fmt).parse(raw);
+      } catch (_) {}
+    }
+    if (dt == null) return null;
+    return DateTime(dt.year, dt.month, dt.day);
+  }
+
+  Future<void> pickDeliveryDate(BuildContext context) async {
+    final DateTime firstDate = drsMinDate ?? DateTime(2000);
+    final DateTime now = DateTime.now();
+    final DateTime today = DateTime(now.year, now.month, now.day);
+    final DateTime lastDate = today.isBefore(firstDate) ? firstDate : today;
+
+    DateTime initialDate = selectedDeliveryDate.value;
+    if (initialDate.isBefore(firstDate)) initialDate = firstDate;
+    if (initialDate.isAfter(lastDate)) initialDate = lastDate;
+
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initialDate,
+      firstDate: firstDate,
+      lastDate: lastDate,
+    );
+    if (picked != null) {
+      selectedDeliveryDate.value = picked;
+    }
+  }
+
   Future<void> submitUpdate() async {
     final selectedDockets = drsDetailList.where((e) => e['isChecked'] == true).toList();
     
@@ -133,6 +299,22 @@ class DrsUpdateDetailController extends GetxController {
     }
 
     if (!formKey.currentState!.validate()) {
+      return;
+    }
+
+    final minDate = drsMinDate;
+    final pickedDateOnly = DateTime(
+      selectedDeliveryDate.value.year,
+      selectedDeliveryDate.value.month,
+      selectedDeliveryDate.value.day,
+    );
+    if (minDate != null && pickedDateOnly.isBefore(minDate)) {
+      Get.snackbar(
+        "Invalid Date",
+        "Delivery Date cannot be before DRS Date",
+        backgroundColor: Colors.red,
+        colorText: Colors.white,
+      );
       return;
     }
 
@@ -217,7 +399,7 @@ class DrsUpdateDetailController extends GetxController {
           pkgsdelivered: item['pkgsdelivered'],
           remark: item['remark'],
           otp: item['otp'] ?? "",
-          delydate: _formatDate(DateTime.now()),
+          delydate: _formatDate(selectedDeliveryDate.value),
           delytime: DateFormat('HH:mm').format(DateTime.now()),
           delyperson: user?.userId ?? "",
           cboReason: "",
@@ -239,16 +421,39 @@ class DrsUpdateDetailController extends GetxController {
         );
       }).toList();
 
-      final requestBody = DrsUpdateRequestModel(
-        drsSummary: drsSummary,
-        updateDRSLits: updateDRSLits,
-        loadingCharge: 0,
-        baseUserName: user?.userId ?? "",
-      );
+      final formData = dio.FormData();
 
-      final response = await _apiService.post(AppConstants.updateDrsUrl, data: requestBody.toJson());
+      drsSummary.toJson().forEach((key, value) {
+        formData.fields.add(MapEntry('DRSSummary.$key', value?.toString() ?? ''));
+      });
 
-      if (response.statusCode == 200 && response.data?['status'] == 200) {
+      for (int i = 0; i < updateDRSLits.length; i++) {
+        updateDRSLits[i].toJson().forEach((key, value) {
+          formData.fields.add(MapEntry('UpdateDRSLits[$i].$key', value?.toString() ?? ''));
+        });
+      }
+
+      formData.fields.add(const MapEntry('LoadingCharge', '0'));
+      formData.fields.add(MapEntry('BaseUserName', user?.userId ?? ''));
+
+      for (final item in selectedDockets) {
+        final File? podFile = item['podFile'] as File?;
+        if (podFile != null && await podFile.exists()) {
+          formData.files.add(
+            MapEntry(
+              'PodFiles',
+              await dio.MultipartFile.fromFile(
+                podFile.path,
+                filename: path.basename(podFile.path),
+              ),
+            ),
+          );
+        }
+      }
+
+      final response = await _apiService.post(AppConstants.updateDrsNewUrl, data: formData);
+
+      if (response.statusCode == 200 && (response.data?['status'] == 200 || response.data?['statusCode'] == 200)) {
         _showSuccessDialog();
       } else {
         Get.snackbar("Error", response.data?['message'] ?? "Failed to update DRS");
