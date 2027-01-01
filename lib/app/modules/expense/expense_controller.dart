@@ -91,6 +91,12 @@ class ExpenseController extends GetxController {
   final againstController = TextEditingController();
   var selectedDocType = 'DKT'.obs;
   final Map<String, String> docTypes = {'Docket': 'DKT', 'PRS': 'PRS'};
+  var selectedIdType = 'OWN'.obs;
+  final RxList<Map<String, dynamic>> branchDocumentList = <Map<String, dynamic>>[].obs;
+  var selectedBranchDocument = Rxn<Map<String, dynamic>>();
+  var isLoadingBranchDocuments = false.obs;
+  var branchDocumentError = RxnString();
+  int _branchDocRequestId = 0;
   var isValidatingDoc = false.obs;
   var isDocValid = false.obs;
   var docValidationMessage = "".obs;
@@ -322,9 +328,11 @@ class ExpenseController extends GetxController {
     required List<Map<String, dynamic>> docketDetails,
     required String againstDocNo,
     required String againstDocType,
+    List<Map<String, dynamic>> locationEntries = const [],
   }) {
     final entryDateStr = DateFormat("yyyy-MM-dd'T'HH:mm:ss").format(now);
     final brDateStr = DateFormat("yyyy-MM-dd'T'HH:mm:ss").format(selectedDate);
+    final incurredDateStr = DateFormat('yyyy-MM-dd').format(selectedDate);
     final shortFinYear = deriveShortFinYear(finYear, referenceDate: selectedDate);
 
     final isEmployee = payeeType == 'EMPLOYEE';
@@ -351,6 +359,8 @@ class ExpenseController extends GetxController {
         final rawIncurred = (info['expensIncurredDate'] ?? '').toString().trim();
         details.add(
           BranchAcctExpenseDetail(
+            fromLoc: fromLoc.trim(),
+            toLoc: toLoc.trim(),
             manifestNumber: '',
             docketNo: dkt,
             actualWeight: wt,
@@ -365,11 +375,54 @@ class ExpenseController extends GetxController {
           ),
         );
       }
+    } else if (expenceType == 2) {
+      final trimmedAgainst = againstDocNo.trim();
+      if (locationEntries.isNotEmpty) {
+        for (final entry in locationEntries) {
+          details.add(
+            BranchAcctExpenseDetail(
+              fromLoc: (entry['from'] ?? '').toString().trim(),
+              toLoc: (entry['to'] ?? '').toString().trim(),
+              manifestNumber: '',
+              docketNo: trimmedAgainst,
+              actualWeight: 0.0,
+              noOfPKGS: 0,
+              porterType: payeeType,
+              lodingUnlodingType: loadingUnloading,
+              expensIncurredDate: incurredDateStr,
+              amountPaidPerBranch: _toDouble(entry['amount']),
+              partyCode: partyCode,
+              dimension: '',
+              typeOfLabor: laborCode,
+            ),
+          );
+        }
+      } else {
+        details.add(
+          BranchAcctExpenseDetail(
+            fromLoc: fromLoc.trim(),
+            toLoc: toLoc.trim(),
+            manifestNumber: '',
+            docketNo: trimmedAgainst,
+            actualWeight: 0.0,
+            noOfPKGS: 0,
+            porterType: payeeType,
+            lodingUnlodingType: loadingUnloading,
+            expensIncurredDate: incurredDateStr,
+            amountPaidPerBranch: totalAmount,
+            partyCode: partyCode,
+            dimension: '',
+            typeOfLabor: laborCode,
+          ),
+        );
+      }
     } else {
       final trimmedAgainst = againstDocNo.trim();
       final isPrs = againstDocType.toUpperCase() == 'PRS';
       details.add(
         BranchAcctExpenseDetail(
+          fromLoc: fromLoc.trim(),
+          toLoc: toLoc.trim(),
           manifestNumber: '',
           docketNo: isPrs ? '' : trimmedAgainst,
           actualWeight: 0.0,
@@ -446,6 +499,32 @@ class ExpenseController extends GetxController {
       toLoc: toLoc.trim(),
       expenseDetails: details,
     );
+  }
+
+  /// Parses `Operation/BranchDocumentList` response payload into normalized document items.
+  static List<Map<String, dynamic>> parseBranchDocumentList(dynamic rawData) {
+    if (rawData is Map) {
+      final dynamic status = rawData['status'] ?? rawData['statusCode'];
+      if (status != null && status != 200) {
+        return const [];
+      }
+    }
+    final rawList = extractListPayload(rawData);
+    return rawList
+        .whereType<Map>()
+        .map((e) => <String, dynamic>{
+              'id': e['id'],
+              'documentNo': (e['documentNo'] ?? '').toString().trim(),
+              'docType': (e['docType'] ?? '').toString().trim(),
+              'documentDate': (e['documentDate'] ?? '').toString().trim(),
+              'location': (e['location'] ?? '').toString().trim(),
+              'entryBy': (e['entryBy'] ?? '').toString().trim(),
+              'entryByName': (e['entryByName'] ?? '').toString().trim(),
+              'vehicleNo': (e['vehicleNo'] ?? '').toString().trim(),
+              'totalDockets': e['totalDockets'] ?? 0,
+            })
+        .where((item) => (item['documentNo'] as String).isNotEmpty)
+        .toList();
   }
 
   /// Parses `Operation/BranchDocumentDetail` response payload into normalized docket items.
@@ -721,6 +800,12 @@ class ExpenseController extends GetxController {
       _clearBankDetails();
       fetchVendors();
     }
+    fetchBranchDocumentList();
+  }
+
+  void onDateChanged(DateTime date) {
+    selectedDate.value = date;
+    fetchBranchDocumentList();
   }
 
   void _clearBankDetails() {
@@ -942,12 +1027,12 @@ class ExpenseController extends GetxController {
       locationEntries.clear();
     }
 
-    if (againstController.text.trim().length >= 3) {
-      validateDocument(againstController.text.trim());
-    } else {
-      isDocValid.value = false;
-      docValidationMessage.value = "";
-    }
+    selectedBranchDocument.value = null;
+    againstController.clear();
+    isDocValid.value = false;
+    docValidationMessage.value = "";
+
+    fetchBranchDocumentList();
 
     final matchedExp = expTypeItems.firstWhereOrNull(
       (e) => (e['chargeName'] ?? '').toString() == type,
@@ -960,6 +1045,129 @@ class ExpenseController extends GetxController {
       };
     } else {
       searchAccounts(type);
+    }
+  }
+
+  void onIdTypeChanged(String idType) {
+    final normalized = idType.trim().toUpperCase();
+    if (normalized != 'OWN' && normalized != 'DIFF') return;
+    if (selectedIdType.value == normalized) return;
+    selectedIdType.value = normalized;
+    fetchBranchDocumentList();
+  }
+
+  void onDocTypeChanged(String docTypeCode) {
+    if (selectedDocType.value == docTypeCode) return;
+    selectedDocType.value = docTypeCode;
+    fetchBranchDocumentList();
+  }
+
+  void onBranchDocumentSelected(Map<String, dynamic>? item) {
+    selectedBranchDocument.value = item;
+    final docNo = (item?['documentNo'] ?? '').toString().trim();
+    againstController.text = docNo;
+    if (docNo.isNotEmpty) {
+      validateDocument(docNo);
+    } else {
+      isDocValid.value = false;
+      docValidationMessage.value = "";
+    }
+  }
+
+  /// Builds query parameters for `Operation/BranchDocumentList` based on `OWN` vs `DIFF`.
+  static Map<String, dynamic> buildBranchDocumentListQueryParams({
+    required String location,
+    required String date,
+    required String idType,
+    required String docType,
+    required String userName,
+    required int expenceType,
+  }) {
+    final normalizedIdType = idType.trim().toUpperCase();
+    return {
+      'Location': location.trim(),
+      'Date': date.trim(),
+      'IdType': normalizedIdType,
+      'DocType': docType.trim(),
+      if (normalizedIdType == 'OWN') 'UserName': userName.trim(),
+      'ExpenceType': expenceType,
+    };
+  }
+
+  /// Fetches document list from `Operation/BranchDocumentList` for OWN or DIFF.
+  Future<void> fetchBranchDocumentList() async {
+    final int requestId = ++_branchDocRequestId;
+    selectedBranchDocument.value = null;
+    againstController.clear();
+    isDocValid.value = false;
+    docValidationMessage.value = "";
+    branchDocumentError.value = null;
+
+    final locationCode = resolveSelectedBranchCode();
+    final docType = selectedDocType.value.trim();
+    final idType = selectedIdType.value.trim().toUpperCase();
+    if (locationCode.isEmpty || docType.isEmpty || idType.isEmpty) {
+      branchDocumentList.clear();
+      return;
+    }
+
+    final user = _storageService.getUser();
+    final userName = (user?.userId ?? '').trim();
+    final dateStr = DateFormat('yyyy-MM-dd').format(selectedDate.value);
+
+    final queryParams = buildBranchDocumentListQueryParams(
+      location: locationCode,
+      date: dateStr,
+      idType: idType,
+      docType: docType,
+      userName: userName,
+      expenceType: resolveBranchDocumentType(),
+    );
+
+    try {
+      isLoadingBranchDocuments.value = true;
+      final response = await _apiService.get(
+        AppConstants.branchDocumentListUrl,
+        queryParameters: queryParams,
+      );
+      if (requestId != _branchDocRequestId) return;
+
+      if (response.statusCode == 200 && response.data != null) {
+        final parsed = parseBranchDocumentList(response.data);
+        branchDocumentList.assignAll(parsed);
+        if (parsed.isEmpty) {
+          final raw = response.data;
+          String msg = 'No documents found';
+          if (raw is Map) {
+            final errMsg = (raw['errors'] is Map && raw['errors']['message'] != null)
+                ? raw['errors']['message'].toString().trim()
+                : (raw['message'] ?? '').toString().trim();
+            if (errMsg.isNotEmpty && errMsg.toLowerCase() != 'success') {
+              msg = errMsg;
+            }
+          }
+          branchDocumentError.value = msg;
+        }
+      } else {
+        branchDocumentList.clear();
+        branchDocumentError.value = 'Failed to fetch documents';
+      }
+    } on DioException catch (e) {
+      debugPrint("Error fetching BranchDocumentList: $e");
+      if (requestId == _branchDocRequestId) {
+        branchDocumentList.clear();
+        branchDocumentError.value = _extractDioErrorMessage(e, 'Failed to fetch documents');
+      }
+    } catch (e) {
+      debugPrint("Error fetching BranchDocumentList: $e");
+      if (requestId == _branchDocRequestId) {
+        branchDocumentList.clear();
+        branchDocumentError.value = 'An error occurred while fetching documents';
+      }
+    } finally {
+      if (requestId == _branchDocRequestId) {
+        isLoadingBranchDocuments.value = false;
+      }
     }
   }
 
@@ -1448,6 +1656,45 @@ class ExpenseController extends GetxController {
       if (!added) return;
     }
 
+    // Specific validation for Expense Type 2 (Conveyance) - all 5 expenseDetails fields are mandatory
+    if (isConveyanceExpense) {
+      if (againstController.text.trim().isEmpty) {
+        Get.snackbar("Error", "Please select Docket / PRS / DRS",
+            snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red, colorText: Colors.white);
+        return;
+      }
+      if (locationEntries.isEmpty) {
+        if (fromLocationController.text.trim().isEmpty) {
+          Get.snackbar("Error", "Please enter From Location",
+              snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red, colorText: Colors.white);
+          return;
+        }
+        if (toLocationController.text.trim().isEmpty) {
+          Get.snackbar("Error", "Please enter To Location",
+              snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red, colorText: Colors.white);
+          return;
+        }
+      } else {
+        for (final entry in locationEntries) {
+          if ((entry['from'] ?? '').toString().trim().isEmpty) {
+            Get.snackbar("Error", "Please enter From Location",
+                snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red, colorText: Colors.white);
+            return;
+          }
+          if ((entry['to'] ?? '').toString().trim().isEmpty) {
+            Get.snackbar("Error", "Please enter To Location",
+                snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red, colorText: Colors.white);
+            return;
+          }
+          if (((entry['amount'] as num?)?.toDouble() ?? 0.0) <= 0) {
+            Get.snackbar("Error", "Please enter a valid Amount",
+                snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red, colorText: Colors.white);
+            return;
+          }
+        }
+      }
+    }
+
     final totalAmt = resolvedTotalAmount;
     if (totalAmt <= 0) {
       Get.snackbar("Error", "Please enter a valid amount",
@@ -1471,21 +1718,21 @@ class ExpenseController extends GetxController {
     }
 
     // Specific validation for Delivery Expense
-    if (isDeliveryExpense && docketList.isEmpty) {
-      Get.snackbar("Error", "Please enter at least one Docket number for Delivery Expense",
+    if (isDeliveryExpense && docketList.isEmpty && againstController.text.trim().isEmpty) {
+      Get.snackbar("Error", "Please select a Docket / PRS / DRS number for Delivery Expense",
           snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red, colorText: Colors.white);
       return;
     }
 
     // Specific validation for Pick up charges
     if (isPickupExpense && againstController.text.trim().isEmpty) {
-      Get.snackbar("Error", "Please enter or select a PRS number for Pick up charges",
+      Get.snackbar("Error", "Please select a Docket / PRS / DRS number for Pick up charges",
           snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red, colorText: Colors.white);
       return;
     }
 
     // Validate non-delivery docket/document against CheckDocketExpenseExists before submitting
-    if (!isDeliveryExpense && againstController.text.trim().isNotEmpty) {
+    if (againstController.text.trim().isNotEmpty && (!isDeliveryExpense || docketList.isEmpty)) {
       if (!isDocValid.value) {
         await validateDocument(againstController.text.trim());
       }
@@ -1547,6 +1794,7 @@ class ExpenseController extends GetxController {
         docketDetails: docketDetails.toList(),
         againstDocNo: againstController.text.trim(),
         againstDocType: selectedDocType.value,
+        locationEntries: locationEntries.toList(),
       );
 
       final requestJson = request.toJson();
@@ -1603,6 +1851,8 @@ class ExpenseController extends GetxController {
           _clearBankDetails();
           remarksController.clear();
           againstController.clear();
+          selectedBranchDocument.value = null;
+          branchDocumentError.value = null;
           totalKmController.clear();
           floorController.clear();
           selectedFloor.value = null;

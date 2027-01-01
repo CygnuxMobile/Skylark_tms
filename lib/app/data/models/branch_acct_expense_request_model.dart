@@ -191,6 +191,8 @@ class BranchAcctExpenseRequest {
 }
 
 class BranchAcctExpenseDetail {
+  String fromLoc;
+  String toLoc;
   String manifestNumber;
   String docketNo;
   double actualWeight;
@@ -204,6 +206,8 @@ class BranchAcctExpenseDetail {
   String typeOfLabor;
 
   BranchAcctExpenseDetail({
+    this.fromLoc = '',
+    this.toLoc = '',
     required this.manifestNumber,
     required this.docketNo,
     required this.actualWeight,
@@ -219,6 +223,8 @@ class BranchAcctExpenseDetail {
 
   factory BranchAcctExpenseDetail.fromJson(Map<String, dynamic> json) =>
       BranchAcctExpenseDetail(
+        fromLoc: (json["fromLoc"] ?? "").toString(),
+        toLoc: (json["toLoc"] ?? "").toString(),
         manifestNumber: (json["manifestNumber"] ?? "").toString(),
         docketNo: (json["docketNo"] ?? "").toString(),
         actualWeight: (json["actualWeight"] ?? 0).toDouble(),
@@ -235,6 +241,8 @@ class BranchAcctExpenseDetail {
       );
 
   Map<String, dynamic> toJson() => {
+        "fromLoc": fromLoc,
+        "toLoc": toLoc,
         "manifestNumber": manifestNumber,
         "docketNo": docketNo,
         "actualWeight": actualWeight,

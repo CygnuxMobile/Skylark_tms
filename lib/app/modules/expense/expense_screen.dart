@@ -49,6 +49,10 @@ class ExpenseScreen extends GetView<ExpenseController> {
 
               // 5. Exp Type
               _buildExpTypeDropdown(),
+              const SizedBox(height: 16),
+
+              // 5b. OWN / DIFF Selection
+              _buildIdTypeSelection(),
               const SizedBox(height: 20),
 
               // 6. Docket / PRS / DRS Section (Multi-docket for delivery, auto-populated PRS for pickup)
@@ -184,7 +188,7 @@ class ExpenseScreen extends GetView<ExpenseController> {
                   firstDate: DateTime(2000),
                   lastDate: DateTime.now(),
                 );
-                if (date != null) controller.selectedDate.value = date;
+                if (date != null) controller.onDateChanged(date);
               },
               borderRadius: BorderRadius.circular(12),
               child: Container(
@@ -367,21 +371,83 @@ class ExpenseScreen extends GetView<ExpenseController> {
     );
   }
 
+  Widget _buildIdTypeSelection() {
+    return Obx(() {
+      final selected = controller.selectedIdType.value;
+      return Row(
+        children: [
+          Expanded(
+            child: _buildIdTypeCheckboxTile(
+              label: "OWN",
+              isSelected: selected == 'OWN',
+              onTap: () => controller.onIdTypeChanged('OWN'),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: _buildIdTypeCheckboxTile(
+              label: "DIFF",
+              isSelected: selected == 'DIFF',
+              onTap: () => controller.onIdTypeChanged('DIFF'),
+            ),
+          ),
+        ],
+      );
+    });
+  }
+
+  Widget _buildIdTypeCheckboxTile({
+    required String label,
+    required bool isSelected,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: isSelected
+              ? AppColors.primaryBlue.withValues(alpha: 0.08)
+              : Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: isSelected ? AppColors.primaryBlue : Colors.grey.shade200,
+            width: isSelected ? 1.5 : 1,
+          ),
+        ),
+        child: Row(
+          children: [
+            Checkbox(
+              value: isSelected,
+              onChanged: (_) => onTap(),
+              activeColor: AppColors.primaryBlue,
+              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              visualDensity: VisualDensity.compact,
+            ),
+            const SizedBox(width: 4),
+            Expanded(
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                  color: isSelected ? AppColors.primaryBlue : AppColors.darkBlue,
+                ),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   // ==========================================
-  // 6. Docket / PRS / DRS Section (Callout 3)
-  // Pick up charges: PRS auto populated
-  // Delivery Expense: Option to have multiple docket numbers
+  // 6. Docket / PRS / DRS Section (Always Dropdown via BranchDocumentList)
   // ==========================================
   Widget _buildDocumentSection() {
-    return Obx(() {
-      if (controller.isDeliveryExpense) {
-        return _buildDeliveryMultiDocketSection();
-      } else if (controller.isPickupExpense) {
-        return _buildPickupPrsSection();
-      } else {
-        return _buildDefaultAgainstDocSection();
-      }
-    });
+    return _buildDefaultAgainstDocSection();
   }
 
   // Multi-Docket Entry for Delivery Expense
@@ -704,7 +770,7 @@ class ExpenseScreen extends GetView<ExpenseController> {
                       selectedItem: selectedKey,
                       onSelected: (val) {
                         if (val != null) {
-                          controller.selectedDocType.value = controller.docTypes[val]!;
+                          controller.onDocTypeChanged(controller.docTypes[val]!);
                         }
                       },
                     );
@@ -720,43 +786,50 @@ class ExpenseScreen extends GetView<ExpenseController> {
                 children: [
                   const Text("Docket/ PRS/DRS *", style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.darkBlue)),
                   const SizedBox(height: 8),
-                  Obx(() => CustomTextField(
-                        controller: controller.againstController,
-                        hintText: "Enter No.",
-                        isLoading: controller.isValidatingDoc.value,
-                        suffixIcon: controller.againstController.text.isNotEmpty
-                            ? Icon(
-                                controller.isDocValid.value ? Icons.check_circle : Icons.error,
-                                color: controller.isDocValid.value ? Colors.green : Colors.red,
-                                size: 20,
-                              )
-                            : null,
-                        onChanged: (val) {
-                          if (val.length >= 3) {
-                            controller.validateDocument(val);
-                          } else {
-                            controller.isDocValid.value = false;
-                            controller.docValidationMessage.value = "";
-                          }
-                        },
+                  Obx(() => CustomSearchDropdown<Map<String, dynamic>>(
+                        items: controller.branchDocumentList,
+                        title: "Select Document",
+                        hintText: "Select Document No.",
+                        isLoading: controller.isLoadingBranchDocuments.value,
+                        selectedItem: controller.selectedBranchDocument.value,
+                        itemAsString: (item) => (item['documentNo'] ?? '').toString(),
+                        compareFn: (a, b) => a['documentNo'] == b['documentNo'],
+                        onSelected: controller.onBranchDocumentSelected,
+                        onRefresh: controller.fetchBranchDocumentList,
                       )),
                 ],
               ),
             ),
           ],
         ),
-        Obx(() => controller.docValidationMessage.value.isNotEmpty
-            ? Padding(
-                padding: const EdgeInsets.only(top: 6, left: 4),
-                child: Text(
-                  controller.docValidationMessage.value,
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: controller.isDocValid.value ? Colors.green : Colors.red,
-                  ),
+        Obx(() {
+          final fetchErr = controller.branchDocumentError.value;
+          if (fetchErr != null && fetchErr.isNotEmpty && controller.branchDocumentList.isEmpty) {
+            return Padding(
+              padding: const EdgeInsets.only(top: 6, left: 4),
+              child: Text(
+                fetchErr,
+                style: TextStyle(
+                  fontSize: 11,
+                  color: Colors.orange.shade800,
                 ),
-              )
-            : const SizedBox.shrink()),
+              ),
+            );
+          }
+          if (controller.docValidationMessage.value.isNotEmpty) {
+            return Padding(
+              padding: const EdgeInsets.only(top: 6, left: 4),
+              child: Text(
+                controller.docValidationMessage.value,
+                style: TextStyle(
+                  fontSize: 11,
+                  color: controller.isDocValid.value ? Colors.green : Colors.red,
+                ),
+              ),
+            );
+          }
+          return const SizedBox.shrink();
+        }),
       ],
     );
   }

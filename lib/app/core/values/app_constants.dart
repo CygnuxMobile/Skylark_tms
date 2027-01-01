@@ -72,6 +72,7 @@ class AppConstants {
   static const String expenceTypeUrl = 'Operation/ExpenceType';
   static const String bankDetailUrl = 'Operation/BankDetail';
   static const String branchDocumentDetailUrl = 'Operation/BranchDocumentDetail';
+  static const String branchDocumentListUrl = 'Operation/BranchDocumentList';
   static const String validateDocumentUrl = 'Operation/ValidateDocument';
   static const String checkDocketExpenseExistsUrl = 'Operation/CheckDocketExpenseExists';
   static const String arrivalStockUpdateListUrl = 'Operation/ArrivalStockUpdateList';

@@ -401,5 +401,169 @@ void main() {
       expect(parsed[2]['codeDesc'], '2st Floor');
       expect(ExpenseController.parseFloors({'statusCode': 200, 'status': 404, 'data': null}), isEmpty);
     });
+
+    test('parseBranchDocumentList extracts documentNo records and handles empty/error responses', () {
+      final ownJson = {
+        'statusCode': 200,
+        'status': 200,
+        'data': [
+          {
+            'id': 1,
+            'documentNo': 'PS/ASRM/2627/00000810',
+            'docType': 'PRS',
+            'documentDate': '30 Dec 2026 17:02',
+            'location': 'ASRM',
+            'entryBy': 'EM0040',
+            'entryByName': 'ANANJAY KUMAR',
+            'vehicleNo': 'DL01LAH7639',
+            'totalDockets': 33,
+          },
+          {
+            'id': 2,
+            'documentNo': '',
+            'docType': 'PRS',
+          },
+        ],
+        'message': 'Success',
+      };
+
+      final parsed = ExpenseController.parseBranchDocumentList(ownJson);
+      expect(parsed.length, 1);
+      expect(parsed.first['documentNo'], 'PS/ASRM/2627/00000810');
+      expect(parsed.first['docType'], 'PRS');
+      expect(parsed.first['location'], 'ASRM');
+
+      expect(
+        ExpenseController.parseBranchDocumentList({'statusCode': 200, 'status': 404, 'data': null}),
+        isEmpty,
+      );
+    });
+
+    test('buildBranchAcctExpenseRequest maps expenceType 2 expenseDetails with all 5 required fields', () {
+      final singleRowJson = ExpenseController.buildBranchAcctExpenseRequest(
+        selectedDate: DateTime(2026, 12, 30),
+        now: DateTime(2026, 12, 30, 10, 0, 0),
+        branchCode: 'ASRM',
+        userId: 'EM0040',
+        userName: 'EM0040',
+        finYear: '2026-2027',
+        payeeType: 'EMPLOYEE',
+        payeeCode: 'EM0040',
+        payeeDisplayName: 'ANANJAY KUMAR',
+        mobileNo: '9999999999',
+        expenceType: 2,
+        labourCodeId: '',
+        labourDesc: '',
+        fromLoc: 'TEST BRANCH',
+        toLoc: 'PARTY A',
+        totalKm: '10',
+        floor: '0',
+        totalAmount: 30.0,
+        bankName: 'HDFC BANK',
+        bankAccNumber: '1234567890',
+        ifscCode: 'HDFC0001234',
+        remark: 'Conveyance',
+        photoFileName: 'receipt.jpg',
+        photoBase64: 'BASE64',
+        isDeliveryExpense: false,
+        docketList: const [],
+        docketDetails: const [],
+        againstDocNo: 'PS/TEST/2627/00000021',
+        againstDocType: 'PRS',
+      ).toJson();
+
+      final singleDetails = singleRowJson['expenseDetails'] as List;
+      expect(singleDetails.length, 1);
+      expect(singleDetails[0]['fromLoc'], 'TEST BRANCH');
+      expect(singleDetails[0]['toLoc'], 'PARTY A');
+      expect(singleDetails[0]['amountPaid_Per_Branch'], 30.0);
+      expect(singleDetails[0]['expensIncurredDate'], '2026-12-30');
+      expect(singleDetails[0]['docketNo'], 'PS/TEST/2627/00000021');
+
+      final multiRowJson = ExpenseController.buildBranchAcctExpenseRequest(
+        selectedDate: DateTime(2026, 12, 30),
+        now: DateTime(2026, 12, 30, 10, 0, 0),
+        branchCode: 'ASRM',
+        userId: 'EM0040',
+        userName: 'EM0040',
+        finYear: '2026-2027',
+        payeeType: 'EMPLOYEE',
+        payeeCode: 'EM0040',
+        payeeDisplayName: 'ANANJAY KUMAR',
+        mobileNo: '9999999999',
+        expenceType: 2,
+        labourCodeId: '',
+        labourDesc: '',
+        fromLoc: 'TEST BRANCH',
+        toLoc: 'PARTY A, PARTY B',
+        totalKm: '10',
+        floor: '0',
+        totalAmount: 80.0,
+        bankName: 'HDFC BANK',
+        bankAccNumber: '1234567890',
+        ifscCode: 'HDFC0001234',
+        remark: 'Conveyance',
+        photoFileName: 'receipt.jpg',
+        photoBase64: 'BASE64',
+        isDeliveryExpense: false,
+        docketList: const [],
+        docketDetails: const [],
+        againstDocNo: 'PS/TEST/2627/00000021',
+        againstDocType: 'PRS',
+        locationEntries: const [
+          {'from': 'TEST BRANCH', 'to': 'PARTY A', 'amount': 30.0},
+          {'from': 'PARTY A', 'to': 'PARTY B', 'amount': 50.0},
+        ],
+      ).toJson();
+
+      final multiDetails = multiRowJson['expenseDetails'] as List;
+      expect(multiDetails.length, 2);
+      expect(multiDetails[0]['fromLoc'], 'TEST BRANCH');
+      expect(multiDetails[0]['toLoc'], 'PARTY A');
+      expect(multiDetails[0]['amountPaid_Per_Branch'], 30.0);
+      expect(multiDetails[0]['expensIncurredDate'], '2026-12-30');
+      expect(multiDetails[0]['docketNo'], 'PS/TEST/2627/00000021');
+      expect(multiDetails[1]['fromLoc'], 'PARTY A');
+      expect(multiDetails[1]['toLoc'], 'PARTY B');
+      expect(multiDetails[1]['amountPaid_Per_Branch'], 50.0);
+      expect(multiDetails[1]['expensIncurredDate'], '2026-12-30');
+      expect(multiDetails[1]['docketNo'], 'PS/TEST/2627/00000021');
+    });
+
+    test('buildBranchDocumentListQueryParams builds OWN and DIFF query parameters accurately', () {
+      final ownParams = ExpenseController.buildBranchDocumentListQueryParams(
+        location: 'ASRM',
+        date: '2026-12-30',
+        idType: 'OWN',
+        docType: 'PRS',
+        userName: 'EM0040',
+        expenceType: 2,
+      );
+      expect(ownParams, {
+        'Location': 'ASRM',
+        'Date': '2026-12-30',
+        'IdType': 'OWN',
+        'DocType': 'PRS',
+        'UserName': 'EM0040',
+        'ExpenceType': 2,
+      });
+
+      final diffParams = ExpenseController.buildBranchDocumentListQueryParams(
+        location: 'ASRM',
+        date: '2026-12-30',
+        idType: 'DIFF',
+        docType: 'PRS',
+        userName: 'EM0040',
+        expenceType: 2,
+      );
+      expect(diffParams, {
+        'Location': 'ASRM',
+        'Date': '2026-12-30',
+        'IdType': 'DIFF',
+        'DocType': 'PRS',
+        'ExpenceType': 2,
+      });
+      expect(diffParams.containsKey('UserName'), isFalse);
+    });
   });
 }

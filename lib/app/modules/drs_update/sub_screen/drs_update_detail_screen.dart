@@ -251,7 +251,6 @@ class DrsUpdateDetailScreen extends GetView<DrsUpdateDetailController> {
             hint: "Select Late Reason",
             onChanged: (val) => controller.updateDocketData(index, lateReason: val),
             enabled: isChecked,
-            validator: (val) => isChecked && (val == null || val.isEmpty) ? "Required" : null,
           ),
           if ((detail['pkgsdelivered'] ?? 0) < detail['pkgs_Arrived']) ...[
             const SizedBox(height: 12),
