@@ -135,7 +135,7 @@ class DashboardDrawer extends GetView<DashboardController> {
                 }),
                 const SizedBox(height: 15),
                 Text(
-                  'App Version 28.12.26',
+                  'App Version 01.01.27',
                   style: TextStyle(
                     color: Colors.grey.shade400,
                     fontSize: 12,
